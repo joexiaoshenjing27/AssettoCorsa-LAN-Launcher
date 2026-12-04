@@ -117,6 +117,7 @@ namespace ACLanLauncher
         private readonly List<ControlMetrics> _items = new List<ControlMetrics>();
         private readonly List<Font> _ownedScaledFonts = new List<Font>();
         private float _appliedDpi = 96f;
+        private bool _forceReapply = false;
 
         public float CurrentDpi { get { return _appliedDpi; } }
         public float PrimaryDpi { get { return _primaryDpi; } }
@@ -218,10 +219,11 @@ namespace ACLanLauncher
             float geomScale = targetDpi / 96f;
             float fontScale = targetDpi / _primaryDpi;
 
-            if (!fromWmDpiChanged && Math.Abs(targetDpi - _appliedDpi) < 0.5f && Math.Abs(fontScale - 1.0f) < 0.005f)
+            if (!fromWmDpiChanged && !_forceReapply && Math.Abs(targetDpi - _appliedDpi) < 0.5f && Math.Abs(fontScale - 1.0f) < 0.005f)
             {
                 return;
             }
+            _forceReapply = false;
 
             List<Font> oldFonts = new List<Font>(_ownedScaledFonts);
             _ownedScaledFonts.Clear();
@@ -367,6 +369,27 @@ namespace ACLanLauncher
             _form.Invalidate(true);
         }
 
+        public void UpdateFontFamily(string fontName)
+        {
+            if (string.IsNullOrEmpty(fontName)) return;
+            for (int i = 0; i < _items.Count; i++)
+            {
+                ControlMetrics m = _items[i];
+                if (m.BaseFont == null) continue;
+                if (string.Equals(m.BaseFont.Name, "Consolas", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.Equals(m.BaseFont.Name, fontName, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        m.BaseFont = new Font(fontName, m.BaseFont.Size, m.BaseFont.Style, m.BaseFont.Unit);
+                    }
+                    catch { }
+                }
+            }
+            _forceReapply = true;
+            ApplyDpi(_appliedDpi, false, null);
+        }
+
         public void Dispose()
         {
             foreach (Font f in _ownedScaledFonts)
@@ -410,7 +433,7 @@ namespace ACLanLauncher
 
         public string SubLabel
         {
-            get { return IsMissingLocally ? (Id + " (本机未安装)") : Id; }
+            get { return IsMissingLocally ? I18n.F("car.missing_local", Id) : Id; }
         }
 
         public CarInfo()
@@ -494,7 +517,8 @@ namespace ACLanLauncher
 
     public class InstalledModEntry
     {
-        public string Kind { get; set; } // "车辆 MOD" / "赛道 MOD"
+        public bool IsCar { get; set; }
+        public string Kind { get; set; }
         public string Id { get; set; }
         public string Name { get; set; }
         public string Author { get; set; }
@@ -513,6 +537,7 @@ namespace ACLanLauncher
         public bool ConfirmBeforeHost { get; set; }
         public bool ConfirmBeforeInstallMod { get; set; }
         public bool DarkTheme { get; set; }
+        public string Language { get; set; }
 
         public AppConfig()
         {
@@ -531,6 +556,7 @@ namespace ACLanLauncher
             ConfirmBeforeHost = true;
             ConfirmBeforeInstallMod = true;
             DarkTheme = true;
+            Language = "";
         }
     }
 
@@ -615,9 +641,9 @@ namespace ACLanLauncher
 
         public static string GetOriginLabel(ContentOrigin origin)
         {
-            if (origin == ContentOrigin.BaseGame) return "自带";
-            if (origin == ContentOrigin.OfficialDlc) return "DLC";
-            return "MOD";
+            if (origin == ContentOrigin.BaseGame) return I18n.T("origin.base");
+            if (origin == ContentOrigin.OfficialDlc) return I18n.T("origin.dlc");
+            return I18n.T("origin.mod");
         }
 
         public static Color GetOriginColor(ContentOrigin origin)
@@ -631,6 +657,7 @@ namespace ACLanLauncher
     public class MainForm : Form
     {
         private const int DiscoveryPort = 45678;
+        private const string AppVersion = "2.4.0";
 
         // Dynamic Theme Colors (Dark / Light)
         private Color BgDark = Color.FromArgb(15, 17, 23);
@@ -774,9 +801,19 @@ namespace ACLanLauncher
         private NumericUpDown _numSetDefaultHttpPort;
         private TextBox _txtAssettoServerPath;
         private ComboBox _cmbThemeMode;
+        private ComboBox _cmbLanguage;
         private CheckBox _chkSetConfirmHost;
         private CheckBox _chkSetConfirmMod;
         private TextBox _txtDiagLog;
+        private Button _btnCopyIp;
+        private string _lastAutoRoomName = "";
+
+        // Live Multi-Language Localization Bindings
+        private readonly List<KeyValuePair<Control, string>> _i18nControls = new List<KeyValuePair<Control, string>>();
+        private readonly List<KeyValuePair<Control, string>> _i18nArrowControls = new List<KeyValuePair<Control, string>>();
+        private readonly List<KeyValuePair<ColumnHeader, string>> _i18nColumns = new List<KeyValuePair<ColumnHeader, string>>();
+        private readonly List<KeyValuePair<ComboBox, string[]>> _i18nCombos = new List<KeyValuePair<ComboBox, string[]>>();
+        private bool _isUpdatingI18n = false;
 
         // High-DPI Scaling State (Per-Monitor V2 crisp rendering for 16:9 & 16:10 displays)
         private DpiScaler _dpiScaler;
@@ -795,7 +832,7 @@ namespace ACLanLauncher
             _primaryDpi = DpiHelper.GetPrimaryScreenDpi();
             _currentDpi = _primaryDpi;
 
-            Text = "神力科莎 Steam & 本地联机启动器 v2.3.10";
+            Text = I18n.F("app.title", AppVersion);
             ClientSize = new Size(1204, 761);
             MinimumSize = new Size(1120, 740);
             StartPosition = FormStartPosition.CenterScreen;
@@ -812,6 +849,9 @@ namespace ACLanLauncher
             catch { }
 
             LoadConfig();
+            I18n.SetLanguage(string.IsNullOrEmpty(_config.Language) ? I18n.DetectSystemLanguage() : _config.Language);
+            Text = I18n.F("app.title", AppVersion);
+            Font = new Font(I18n.GetUiFontName(), 9.2f, FontStyle.Regular);
             if (string.IsNullOrEmpty(_config.AcPath) || !Directory.Exists(_config.AcPath))
             {
                 string detected = DetectAssettoCorsaPath();
@@ -844,6 +884,7 @@ namespace ACLanLauncher
             _dpiScaler = new DpiScaler(this, new Size(1204, 761), new Size(1120, 740));
             _currentDpi = DpiHelper.GetWindowDpi(this.Handle);
             _dpiScaler.ApplyDpi(_currentDpi, false, null);
+            ApplyLanguageToUi();
 
             EnableDragDropRecursive(this);
             ScanContentAndRefreshUi();
@@ -976,6 +1017,7 @@ namespace ACLanLauncher
                     else if (key == "ConfirmBeforeInstallMod") _config.ConfirmBeforeInstallMod = (val != "0");
                     else if (key == "AssettoServerPath") _config.AssettoServerPath = val;
                     else if (key == "DarkTheme") _config.DarkTheme = (val != "0");
+                    else if (key == "Language") _config.Language = val;
                 }
             }
             catch { }
@@ -997,6 +1039,7 @@ namespace ACLanLauncher
                 sb.AppendLine("ConfirmBeforeInstallMod=" + (_config.ConfirmBeforeInstallMod ? "1" : "0"));
                 sb.AppendLine("AssettoServerPath=" + (_config.AssettoServerPath ?? ""));
                 sb.AppendLine("DarkTheme=" + (_config.DarkTheme ? "1" : "0"));
+                sb.AppendLine("Language=" + (_config.Language ?? ""));
                 File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
             }
             catch { }
@@ -1112,63 +1155,70 @@ namespace ACLanLauncher
             logoBox.Controls.Add(lblLogo);
 
             Label lblLogoSub = new Label();
-            lblLogoSub.Text = "神力科莎启动器 v2.3.10";
-            lblLogoSub.Font = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Regular);
+            lblLogoSub.Text = I18n.F("app.sidebar_sub", AppVersion);
+            lblLogoSub.Tag = "i18n_sidebar_sub";
+            lblLogoSub.Font = new Font(I18n.GetUiFontName(), 8.5f, FontStyle.Regular);
             lblLogoSub.ForeColor = TextMuted;
             lblLogoSub.Location = new Point(20, 44);
             lblLogoSub.AutoSize = true;
             logoBox.Controls.Add(lblLogoSub);
+            _i18nControls.Add(new KeyValuePair<Control, string>(lblLogoSub, "app.sidebar_sub"));
 
             sidebar.Controls.Add(logoBox);
 
-            string[] menuNames = new string[]
+            string[] menuKeys = new string[]
             {
-                "  主页 · 单人游戏",
-                "  MOD 浏览与管理",
-                "  本地联机 (加入/主持)",
-                "  启动器设置"
+                "nav.home",
+                "nav.mods",
+                "nav.lan",
+                "nav.settings"
             };
 
-            for (int i = 0; i < menuNames.Length; i++)
+            for (int i = 0; i < menuKeys.Length; i++)
             {
                 int pageIndex = i;
                 Button btn = new Button();
-                btn.Text = menuNames[i];
+                btn.Text = I18n.T(menuKeys[i]);
                 btn.Location = new Point(10, 98 + i * 52);
                 btn.Size = new Size(180, 44);
                 btn.FlatStyle = FlatStyle.Flat;
                 btn.FlatAppearance.BorderSize = 0;
                 btn.TextAlign = ContentAlignment.MiddleLeft;
-                btn.Font = new Font("Microsoft YaHei UI", 10f, FontStyle.Bold);
+                btn.Font = new Font(I18n.GetUiFontName(), 9.2f, FontStyle.Bold);
                 btn.Cursor = Cursors.Hand;
                 btn.Click += new EventHandler(delegate(object s, EventArgs e) { SwitchPage(pageIndex); });
                 sidebar.Controls.Add(btn);
                 _navButtons.Add(btn);
+                BindText(btn, menuKeys[i]);
             }
 
             // Sidebar bottom quick status & Steam launch (docked bottom so it stays pinned at any DPI/aspect ratio)
             Panel sideBottom = new Panel();
             sideBottom.Dock = DockStyle.Bottom;
-            sideBottom.Height = 132;
+            sideBottom.Height = 136;
             sideBottom.BackColor = BgSidebar;
             sideBottom.Tag = "bg_sidebar";
 
-            Button btnSideSteam = CreateStyledButton("通过 Steam 启动原版", AccentBlue, 12, 8, 176, 36);
+            Button btnSideSteam = CreateStyledButton(I18n.T("side.launch_steam"), AccentBlue, 12, 6, 176, 36);
             btnSideSteam.Click += new EventHandler(OnLaunchSteamClick);
             sideBottom.Controls.Add(btnSideSteam);
+            BindText(btnSideSteam, "side.launch_steam");
 
-            Button btnSideOrig = CreateStyledButton("打开原版启动器", Color.FromArgb(51, 58, 74), 12, 52, 176, 34);
+            Button btnSideOrig = CreateStyledButton(I18n.T("side.launch_orig"), Color.FromArgb(51, 58, 74), 12, 48, 176, 34);
             btnSideOrig.Click += new EventHandler(OnLaunchOriginalClick);
             sideBottom.Controls.Add(btnSideOrig);
+            BindText(btnSideOrig, "side.launch_orig");
 
             Label lblDragHint = new Label();
-            lblDragHint.Text = "支持直接拖入 MOD / AI 补丁包";
-            lblDragHint.Font = new Font("Microsoft YaHei UI", 7.8f, FontStyle.Regular);
+            lblDragHint.Text = I18n.T("side.drag_hint");
+            lblDragHint.Font = new Font(I18n.GetUiFontName(), 7.8f, FontStyle.Regular);
             lblDragHint.ForeColor = TextMuted;
-            lblDragHint.Location = new Point(12, 96);
-            lblDragHint.Size = new Size(176, 22);
+            lblDragHint.Tag = "lbl_muted";
+            lblDragHint.Location = new Point(8, 88);
+            lblDragHint.Size = new Size(184, 38);
             lblDragHint.TextAlign = ContentAlignment.MiddleCenter;
             sideBottom.Controls.Add(lblDragHint);
+            BindText(lblDragHint, "side.drag_hint");
 
             sidebar.Controls.Add(sideBottom);
 
@@ -1180,17 +1230,18 @@ namespace ACLanLauncher
             topBar.Tag = "bg_card";
 
             _lblStatusBadge = new Label();
-            _lblStatusBadge.Text = "正在检测游戏...";
-            _lblStatusBadge.Font = new Font("Microsoft YaHei UI", 9f, FontStyle.Bold);
+            _lblStatusBadge.Text = I18n.T("status.detecting");
+            _lblStatusBadge.Font = new Font(I18n.GetUiFontName(), 9f, FontStyle.Bold);
             _lblStatusBadge.ForeColor = AccentGreen;
             _lblStatusBadge.Location = new Point(16, 12);
             _lblStatusBadge.AutoSize = true;
             topBar.Controls.Add(_lblStatusBadge);
 
             _lblIpBanner = new Label();
-            _lblIpBanner.Text = "本机局域网 IP: " + GetPrimaryLocalIp();
-            _lblIpBanner.Font = new Font("Microsoft YaHei UI", 8.8f, FontStyle.Regular);
+            _lblIpBanner.Text = I18n.F("top.ip_banner", GetPrimaryLocalIp());
+            _lblIpBanner.Font = new Font(I18n.GetUiFontName(), 8.8f, FontStyle.Regular);
             _lblIpBanner.ForeColor = TextMuted;
+            _lblIpBanner.Tag = "lbl_muted";
             _lblIpBanner.TextAlign = ContentAlignment.MiddleRight;
             _lblIpBanner.Dock = DockStyle.Right;
             _lblIpBanner.Width = 390;
@@ -1260,7 +1311,7 @@ namespace ACLanLauncher
         }
 
         // ============================================================
-        // Custom Vector Icon Badge Renderer (自带 / DLC / MOD)
+        // Custom Vector Icon Badge Renderer (Base / DLC / MOD)
         // ============================================================
         private void DrawOriginBadge(Graphics g, ContentOrigin origin, int x, int y, int height)
         {
@@ -1269,7 +1320,7 @@ namespace ACLanLauncher
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
             Color badgeBg = ContentClassifier.GetOriginColor(origin);
-            int badgeW = ScalePx(60);
+            int badgeW = ScalePx(66);
             int badgeH = Math.Min(height - ScalePx(4), ScalePx(20));
             if (badgeH < 12) badgeH = Math.Max(10, height - 2);
             int badgeY = y + (height - badgeH) / 2;
@@ -1323,7 +1374,7 @@ namespace ACLanLauncher
             }
 
             string label = ContentClassifier.GetOriginLabel(origin);
-            using (Font f = new Font("Microsoft YaHei UI", 7.6f * fontScale, FontStyle.Bold))
+            using (Font f = new Font(I18n.GetUiFontName(), 7.5f * fontScale, FontStyle.Bold))
             using (SolidBrush textBrush = new SolidBrush(Color.White))
             {
                 SizeF sz = g.MeasureString(label, f);
@@ -1352,6 +1403,7 @@ namespace ACLanLauncher
                 if (e.Index < 0) return;
                 ComboBox box = (ComboBox)sender;
                 float fontScale = _currentDpi / _primaryDpi;
+                string uiFont = I18n.GetUiFontName();
                 bool selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
                 e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
                 using (SolidBrush bg = new SolidBrush(selected ? BgSelected : BgInput))
@@ -1363,14 +1415,14 @@ namespace ACLanLauncher
                 if (item != null)
                 {
                     DrawOriginBadge(e.Graphics, item.Origin, e.Bounds.X + ScalePx(4), e.Bounds.Y, e.Bounds.Height);
-                    int textX = e.Bounds.X + ScalePx(70);
+                    int textX = e.Bounds.X + ScalePx(76);
                     string mainText = item.DisplayName;
                     string subText = " [" + item.SubLabel + "]";
 
                     using (SolidBrush brMain = new SolidBrush(TextPrimary))
                     using (SolidBrush brSub = new SolidBrush(TextMuted))
-                    using (Font fMain = new Font("Microsoft YaHei UI", 9f * fontScale, FontStyle.Regular))
-                    using (Font fSub = new Font("Microsoft YaHei UI", 8f * fontScale, FontStyle.Regular))
+                    using (Font fMain = new Font(uiFont, 9f * fontScale, FontStyle.Regular))
+                    using (Font fSub = new Font(uiFont, 8f * fontScale, FontStyle.Regular))
                     {
                         SizeF sz = e.Graphics.MeasureString(mainText, fMain);
                         float textY = e.Bounds.Y + (e.Bounds.Height - sz.Height) / 2f;
@@ -1401,39 +1453,78 @@ namespace ACLanLauncher
             pnl.Location = new Point(x, y);
             pnl.Size = new Size(w, 26);
             pnl.BackColor = BgCard;
+            pnl.Tag = "bg_card";
             pnl.Paint += new PaintEventHandler(delegate(object s, PaintEventArgs e) {
                 float fontScale = _currentDpi / _primaryDpi;
                 int cx = 0;
                 int badgeH = Math.Max(14, pnl.Height - ScalePx(4));
                 int badgeY = ScalePx(2);
+                string tPref = I18n.T("legend.prefix");
+                string tBase = I18n.T("legend.base");
+                string tDlc = I18n.T("legend.dlc");
+                string tMod = I18n.T("legend.mod");
                 e.Graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-                using (Font f = new Font("Microsoft YaHei UI", 8.2f * fontScale, FontStyle.Regular))
+                using (Font f = new Font(I18n.GetUiFontName(), 8.1f * fontScale, FontStyle.Regular))
                 using (SolidBrush br = new SolidBrush(TextMuted))
                 {
-                    float textY = (pnl.Height - e.Graphics.MeasureString("图例：", f).Height) / 2f;
-                    e.Graphics.DrawString("图例：", f, br, cx, textY);
-                    cx += Math.Max(ScalePx(44), (int)Math.Ceiling(e.Graphics.MeasureString("图例：", f).Width) + ScalePx(4));
+                    float textY = (pnl.Height - e.Graphics.MeasureString(tPref, f).Height) / 2f;
+                    e.Graphics.DrawString(tPref, f, br, cx, textY);
+                    cx += Math.Max(ScalePx(40), (int)Math.Ceiling(e.Graphics.MeasureString(tPref, f).Width) + ScalePx(4));
                     DrawOriginBadge(e.Graphics, ContentOrigin.BaseGame, cx, badgeY, badgeH);
-                    cx += ScalePx(66);
-                    e.Graphics.DrawString("自带", f, br, cx, textY);
-                    cx += Math.Max(ScalePx(38), (int)Math.Ceiling(e.Graphics.MeasureString("自带", f).Width) + ScalePx(8));
+                    cx += ScalePx(70);
+                    e.Graphics.DrawString(tBase, f, br, cx, textY);
+                    cx += Math.Max(ScalePx(36), (int)Math.Ceiling(e.Graphics.MeasureString(tBase, f).Width) + ScalePx(8));
                     DrawOriginBadge(e.Graphics, ContentOrigin.OfficialDlc, cx, badgeY, badgeH);
-                    cx += ScalePx(66);
-                    e.Graphics.DrawString("官方DLC", f, br, cx, textY);
-                    cx += Math.Max(ScalePx(56), (int)Math.Ceiling(e.Graphics.MeasureString("官方DLC", f).Width) + ScalePx(8));
+                    cx += ScalePx(70);
+                    e.Graphics.DrawString(tDlc, f, br, cx, textY);
+                    cx += Math.Max(ScalePx(52), (int)Math.Ceiling(e.Graphics.MeasureString(tDlc, f).Width) + ScalePx(8));
                     DrawOriginBadge(e.Graphics, ContentOrigin.UserMod, cx, badgeY, badgeH);
-                    cx += ScalePx(66);
-                    e.Graphics.DrawString("用户MOD", f, br, cx, textY);
+                    cx += ScalePx(70);
+                    e.Graphics.DrawString(tMod, f, br, cx, textY);
                 }
             });
             return pnl;
         }
 
+        private void BindText(Control ctrl, string key)
+        {
+            if (ctrl != null && !string.IsNullOrEmpty(key))
+            {
+                _i18nControls.Add(new KeyValuePair<Control, string>(ctrl, key));
+            }
+        }
+
+        private void BindArrowText(Control ctrl, string key)
+        {
+            if (ctrl != null && !string.IsNullOrEmpty(key))
+            {
+                _i18nArrowControls.Add(new KeyValuePair<Control, string>(ctrl, key));
+            }
+        }
+
+        private void BindCol(ColumnHeader col, string key)
+        {
+            if (col != null && !string.IsNullOrEmpty(key))
+            {
+                _i18nColumns.Add(new KeyValuePair<ColumnHeader, string>(col, key));
+            }
+        }
+
+        private void BindCombo(ComboBox cb, string[] itemKeys)
+        {
+            if (cb != null && itemKeys != null)
+            {
+                _i18nCombos.Add(new KeyValuePair<ComboBox, string[]>(cb, itemKeys));
+            }
+        }
+
         private ComboBox CreateOriginFilterCombo(int x, int y, int w)
         {
+            string[] keys = new string[] { "origin.filter_all", "origin.filter_base", "origin.filter_dlc", "origin.filter_mod" };
             ComboBox cb = CreateComboBox(x, y, w);
-            cb.Items.AddRange(new object[] { "全部来源", "仅游戏自带", "仅官方 DLC", "仅用户 MOD" });
+            for (int i = 0; i < keys.Length; i++) cb.Items.Add(I18n.T(keys[i]));
             cb.SelectedIndex = 0;
+            BindCombo(cb, keys);
             return cb;
         }
 
@@ -1445,7 +1536,7 @@ namespace ACLanLauncher
             return true;
         }
 
-        private Panel CreateCard(int x, int y, int w, int h, string title)
+        private Panel CreateCard(int x, int y, int w, int h, string titleKey)
         {
             Panel card = new Panel();
             card.Location = new Point(x, y);
@@ -1454,13 +1545,14 @@ namespace ACLanLauncher
             card.Tag = "bg_card";
 
             Label lbl = new Label();
-            lbl.Text = title;
-            lbl.Font = new Font("Microsoft YaHei UI", 10.2f, FontStyle.Bold);
+            lbl.Text = I18n.T(titleKey);
+            lbl.Font = new Font(I18n.GetUiFontName(), 10.2f, FontStyle.Bold);
             lbl.ForeColor = TextPrimary;
             lbl.Tag = "lbl_primary";
             lbl.Location = new Point(14, 11);
             lbl.AutoSize = true;
             card.Controls.Add(lbl);
+            BindText(lbl, titleKey);
 
             Panel sep = new Panel();
             sep.Location = new Point(14, 36);
@@ -1482,7 +1574,7 @@ namespace ACLanLauncher
             btn.FlatAppearance.BorderSize = 0;
             btn.BackColor = bg;
             btn.ForeColor = Color.White;
-            btn.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Bold);
+            btn.Font = new Font(I18n.GetUiFontName(), 9.0f, FontStyle.Bold);
             btn.Cursor = Cursors.Hand;
             return btn;
         }
@@ -1495,8 +1587,24 @@ namespace ACLanLauncher
             lbl.AutoSize = true;
             lbl.ForeColor = TextMuted;
             lbl.Tag = "lbl_muted";
-            lbl.Font = new Font("Microsoft YaHei UI", 8.6f, FontStyle.Regular);
+            lbl.Font = new Font(I18n.GetUiFontName(), 8.5f, FontStyle.Regular);
             return lbl;
+        }
+
+        private Label CreateBoundFieldLabel(string key, int x, int y)
+        {
+            Label lbl = CreateFieldLabel(I18n.T(key), x, y);
+            BindText(lbl, key);
+            return lbl;
+        }
+
+        private ComboBox CreateBoundCombo(int x, int y, int w, string[] keys, int defaultIdx)
+        {
+            ComboBox cb = CreateComboBox(x, y, w);
+            for (int i = 0; i < keys.Length; i++) cb.Items.Add(I18n.T(keys[i]));
+            if (defaultIdx >= 0 && defaultIdx < cb.Items.Count) cb.SelectedIndex = defaultIdx;
+            BindCombo(cb, keys);
+            return cb;
         }
 
         private TextBox CreateTextBox(int x, int y, int w, string initial)
@@ -1508,7 +1616,7 @@ namespace ACLanLauncher
             tb.BackColor = BgInput;
             tb.ForeColor = TextPrimary;
             tb.BorderStyle = BorderStyle.FixedSingle;
-            tb.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Regular);
+            tb.Font = new Font(I18n.GetUiFontName(), 9.2f, FontStyle.Regular);
             return tb;
         }
 
@@ -1521,7 +1629,7 @@ namespace ACLanLauncher
             cb.BackColor = BgInput;
             cb.ForeColor = TextPrimary;
             cb.FlatStyle = FlatStyle.Flat;
-            cb.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Regular);
+            cb.Font = new Font(I18n.GetUiFontName(), 9.2f, FontStyle.Regular);
             return cb;
         }
 
@@ -1536,7 +1644,7 @@ namespace ACLanLauncher
             num.BackColor = BgInput;
             num.ForeColor = TextPrimary;
             num.BorderStyle = BorderStyle.FixedSingle;
-            num.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Regular);
+            num.Font = new Font(I18n.GetUiFontName(), 9.2f, FontStyle.Regular);
             return num;
         }
 
@@ -1546,13 +1654,13 @@ namespace ACLanLauncher
         private void BuildHomePage(Panel page)
         {
             // Left Card: Car, Track & Session
-            Panel cardDrive = CreateCard(16, 16, 510, 560, "车辆、赛道与比赛阶段");
+            Panel cardDrive = CreateCard(16, 16, 510, 560, "home.card_drive");
 
             cardDrive.Controls.Add(CreateLegendBar(14, 42, 480));
 
-            cardDrive.Controls.Add(CreateFieldLabel("选择车辆", 16, 74));
-            _cmbSpCarFilter = CreateOriginFilterCombo(374, 70, 120);
-            _cmbSpCarFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { RefreshSpCarDropdown(); });
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_car", 16, 74));
+            _cmbSpCarFilter = CreateOriginFilterCombo(366, 70, 128);
+            _cmbSpCarFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { if (!_isUpdatingI18n) RefreshSpCarDropdown(); });
             cardDrive.Controls.Add(_cmbSpCarFilter);
 
             _cmbSpCar = CreateComboBox(16, 98, 478);
@@ -1560,189 +1668,178 @@ namespace ACLanLauncher
             _cmbSpCar.SelectedIndexChanged += new EventHandler(OnSpCarChanged);
             cardDrive.Controls.Add(_cmbSpCar);
 
-            cardDrive.Controls.Add(CreateFieldLabel("涂装 (Skin)", 16, 136));
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_skin", 16, 136));
             _cmbSpSkin = CreateComboBox(16, 156, 478);
             cardDrive.Controls.Add(_cmbSpSkin);
 
-            cardDrive.Controls.Add(CreateFieldLabel("选择地图 / 赛道布局", 16, 194));
-            _cmbSpTrackFilter = CreateOriginFilterCombo(374, 190, 120);
-            _cmbSpTrackFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { RefreshSpTrackDropdown(); });
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_track", 16, 194));
+            _cmbSpTrackFilter = CreateOriginFilterCombo(366, 190, 128);
+            _cmbSpTrackFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { if (!_isUpdatingI18n) RefreshSpTrackDropdown(); });
             cardDrive.Controls.Add(_cmbSpTrackFilter);
 
             _cmbSpTrack = CreateComboBox(16, 218, 478);
             AttachOriginComboDraw(_cmbSpTrack);
             cardDrive.Controls.Add(_cmbSpTrack);
 
-            cardDrive.Controls.Add(CreateFieldLabel("比赛阶段 / 模式", 16, 260));
-            _cmbSpMode = CreateComboBox(16, 280, 478);
-            _cmbSpMode.Items.AddRange(new object[] {
-                "最快圈速 (Hotlap)",
-                "练习赛 (Practice)",
-                "冲刺赛 (Sprint Race)",
-                "正赛 (Race)",
-                "完整比赛周末 (练习 + 排位 + 正赛)"
-            });
-            _cmbSpMode.SelectedIndex = 1;
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_mode", 16, 260));
+            _cmbSpMode = CreateBoundCombo(16, 280, 478, new string[] {
+                "home.mode.0", "home.mode.1", "home.mode.2", "home.mode.3", "home.mode.4"
+            }, 1);
             _cmbSpMode.SelectedIndexChanged += new EventHandler(OnSpModeChanged);
             cardDrive.Controls.Add(_cmbSpMode);
 
-            cardDrive.Controls.Add(CreateFieldLabel("练习时长(分)", 16, 322));
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_practice_min", 16, 322));
             _numSpPracticeMin = CreateNumeric(16, 342, 108, 0, 180, 15);
             cardDrive.Controls.Add(_numSpPracticeMin);
 
-            cardDrive.Controls.Add(CreateFieldLabel("排位时长(分)", 138, 322));
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_qualify_min", 138, 322));
             _numSpQualifyMin = CreateNumeric(138, 342, 108, 0, 90, 10);
             cardDrive.Controls.Add(_numSpQualifyMin);
 
-            cardDrive.Controls.Add(CreateFieldLabel("正赛/冲刺圈数", 260, 322));
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_race_laps", 260, 322));
             _numSpRaceLaps = CreateNumeric(260, 342, 108, 1, 100, 5);
             cardDrive.Controls.Add(_numSpRaceLaps);
 
-            cardDrive.Controls.Add(CreateFieldLabel("AI 对手数量", 382, 322));
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_ai_count", 382, 322));
             _numSpAiCount = CreateNumeric(382, 342, 112, 0, 23, 7);
             cardDrive.Controls.Add(_numSpAiCount);
 
-            cardDrive.Controls.Add(CreateFieldLabel("AI 难度 (%)", 16, 384));
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_ai_level", 16, 384));
             _numSpAiLevel = CreateNumeric(16, 404, 146, 70, 100, 92);
             cardDrive.Controls.Add(_numSpAiLevel);
 
-            cardDrive.Controls.Add(CreateFieldLabel("天气", 176, 384));
-            _cmbSpWeather = CreateComboBox(176, 404, 154);
-            _cmbSpWeather.Items.AddRange(new object[] {
-                "3_clear (晴朗)",
-                "4_mid_clear (少云)",
-                "5_light_clouds (微云)",
-                "6_mid_clouds (多云)",
-                "7_heavy_clouds (阴天)"
-            });
-            _cmbSpWeather.SelectedIndex = 0;
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_weather", 176, 384));
+            _cmbSpWeather = CreateBoundCombo(176, 404, 154, new string[] {
+                "home.weather.0", "home.weather.1", "home.weather.2", "home.weather.3", "home.weather.4"
+            }, 0);
             cardDrive.Controls.Add(_cmbSpWeather);
 
-            cardDrive.Controls.Add(CreateFieldLabel("时间段", 344, 384));
-            _cmbSpTime = CreateComboBox(344, 404, 150);
-            _cmbSpTime.Items.AddRange(new object[] {
-                "09:30 (早晨)",
-                "13:00 (正午)",
-                "16:30 (午后)",
-                "17:45 (黄昏)"
-            });
-            _cmbSpTime.SelectedIndex = 1;
+            cardDrive.Controls.Add(CreateBoundFieldLabel("home.lbl_time", 344, 384));
+            _cmbSpTime = CreateBoundCombo(344, 404, 150, new string[] {
+                "home.time.0", "home.time.1", "home.time.2", "home.time.3"
+            }, 1);
             cardDrive.Controls.Add(_cmbSpTime);
 
-            _btnStartSp = CreateStyledButton("开始本地单人游戏 (acs.exe)", AccentRed, 16, 466, 478, 52);
-            _btnStartSp.Font = new Font("Microsoft YaHei UI", 11f, FontStyle.Bold);
+            _btnStartSp = CreateStyledButton(I18n.T("home.btn_start"), AccentRed, 16, 466, 478, 52);
+            _btnStartSp.Font = new Font(I18n.GetUiFontName(), 11f, FontStyle.Bold);
             _btnStartSp.Click += new EventHandler(OnStartSinglePlayerClick);
             cardDrive.Controls.Add(_btnStartSp);
 
             page.Controls.Add(cardDrive);
 
             // Right Card: Realism, Difficulty & Systems
-            Panel cardRules = CreateCard(542, 16, 444, 560, "难度、辅助与真实系统设置");
+            Panel cardRules = CreateCard(542, 16, 444, 560, "home.card_rules");
 
-            cardRules.Controls.Add(CreateFieldLabel("ABS 防抱死系统", 16, 52));
-            _cmbSpAbs = CreateComboBox(16, 72, 200);
-            _cmbSpAbs.Items.AddRange(new object[] { "关闭 (Off)", "原厂设定 (Factory)", "强制开启 (On)" });
-            _cmbSpAbs.SelectedIndex = 1;
+            cardRules.Controls.Add(CreateBoundFieldLabel("home.lbl_abs", 16, 52));
+            _cmbSpAbs = CreateBoundCombo(16, 72, 200, new string[] { "home.assist.0", "home.assist.1", "home.assist.2" }, 1);
             cardRules.Controls.Add(_cmbSpAbs);
 
-            cardRules.Controls.Add(CreateFieldLabel("牵引力控制 (TC)", 228, 52));
-            _cmbSpTc = CreateComboBox(228, 72, 200);
-            _cmbSpTc.Items.AddRange(new object[] { "关闭 (Off)", "原厂设定 (Factory)", "强制开启 (On)" });
-            _cmbSpTc.SelectedIndex = 1;
+            cardRules.Controls.Add(CreateBoundFieldLabel("home.lbl_tc", 228, 52));
+            _cmbSpTc = CreateBoundCombo(228, 72, 200, new string[] { "home.assist.0", "home.assist.1", "home.assist.2" }, 1);
             cardRules.Controls.Add(_cmbSpTc);
 
-            cardRules.Controls.Add(CreateFieldLabel("轮胎磨损倍率 (%) [0=关闭]", 16, 118));
+            cardRules.Controls.Add(CreateBoundFieldLabel("home.lbl_tyre_wear", 16, 118));
             _numSpTyreWear = CreateNumeric(16, 138, 200, 0, 500, 100);
             cardRules.Controls.Add(_numSpTyreWear);
 
-            cardRules.Controls.Add(CreateFieldLabel("油量消耗倍率 (%) [0=关闭]", 228, 118));
+            cardRules.Controls.Add(CreateBoundFieldLabel("home.lbl_fuel_rate", 228, 118));
             _numSpFuelRate = CreateNumeric(228, 138, 200, 0, 500, 100);
             cardRules.Controls.Add(_numSpFuelRate);
 
-            cardRules.Controls.Add(CreateFieldLabel("碰撞与车损倍率 (%) [0=无损]", 16, 184));
+            cardRules.Controls.Add(CreateBoundFieldLabel("home.lbl_damage", 16, 184));
             _numSpDamage = CreateNumeric(16, 204, 200, 0, 100, 50);
             cardRules.Controls.Add(_numSpDamage);
 
-            cardRules.Controls.Add(CreateFieldLabel("超出赛道允许出界轮胎数", 228, 184));
+            cardRules.Controls.Add(CreateBoundFieldLabel("home.lbl_tyres_out", 228, 184));
             _numSpTyresOut = CreateNumeric(228, 204, 200, 2, 4, 2);
             cardRules.Controls.Add(_numSpTyresOut);
 
             _chkSpPenalties = new CheckBox();
-            _chkSpPenalties.Text = "启用超出赛道限制惩罚 (切弯/出界判罚)";
+            _chkSpPenalties.Text = I18n.T("home.chk_penalties");
             _chkSpPenalties.Checked = true;
             _chkSpPenalties.Location = new Point(16, 254);
             _chkSpPenalties.AutoSize = true;
             cardRules.Controls.Add(_chkSpPenalties);
+            BindText(_chkSpPenalties, "home.chk_penalties");
 
             _chkSpStability = new CheckBox();
-            _chkSpStability.Text = "启用车身稳定控制 (Stability Control)";
+            _chkSpStability.Text = I18n.T("home.chk_stability");
             _chkSpStability.Checked = false;
             _chkSpStability.Location = new Point(16, 286);
             _chkSpStability.AutoSize = true;
             cardRules.Controls.Add(_chkSpStability);
+            BindText(_chkSpStability, "home.chk_stability");
 
             _chkSpAutoClutch = new CheckBox();
-            _chkSpAutoClutch.Text = "启用自动离合 (Auto Clutch)";
+            _chkSpAutoClutch.Text = I18n.T("home.chk_autoclutch");
             _chkSpAutoClutch.Checked = true;
             _chkSpAutoClutch.Location = new Point(16, 318);
             _chkSpAutoClutch.AutoSize = true;
             cardRules.Controls.Add(_chkSpAutoClutch);
+            BindText(_chkSpAutoClutch, "home.chk_autoclutch");
 
             _chkSpAutoShifter = new CheckBox();
-            _chkSpAutoShifter.Text = "启用自动换挡 (Auto Shifter)";
+            _chkSpAutoShifter.Text = I18n.T("home.chk_autoshifter");
             _chkSpAutoShifter.Checked = false;
             _chkSpAutoShifter.Location = new Point(228, 318);
             _chkSpAutoShifter.AutoSize = true;
             cardRules.Controls.Add(_chkSpAutoShifter);
+            BindText(_chkSpAutoShifter, "home.chk_autoshifter");
 
             _chkSpBlankets = new CheckBox();
-            _chkSpBlankets.Text = "启用暖胎毯 (出站即达工作胎温)";
+            _chkSpBlankets.Text = I18n.T("home.chk_blankets");
             _chkSpBlankets.Checked = true;
             _chkSpBlankets.Location = new Point(16, 350);
             _chkSpBlankets.AutoSize = true;
             cardRules.Controls.Add(_chkSpBlankets);
+            BindText(_chkSpBlankets, "home.chk_blankets");
 
             // Quick Realism Presets
-            cardRules.Controls.Add(CreateFieldLabel("快捷难度预设：", 16, 396));
-            Button btnPresetGamer = CreateStyledButton("新手友好", Color.FromArgb(45, 58, 78), 16, 420, 128, 34);
+            cardRules.Controls.Add(CreateBoundFieldLabel("home.lbl_presets", 16, 396));
+            Button btnPresetGamer = CreateStyledButton(I18n.T("home.btn_preset_gamer"), Color.FromArgb(45, 58, 78), 16, 420, 128, 34);
             btnPresetGamer.Click += new EventHandler(delegate(object s, EventArgs e) {
                 _cmbSpAbs.SelectedIndex = 2; _cmbSpTc.SelectedIndex = 2;
                 _numSpTyreWear.Value = 0; _numSpFuelRate.Value = 0; _numSpDamage.Value = 0;
                 _chkSpPenalties.Checked = false; _chkSpStability.Checked = true; _chkSpAutoClutch.Checked = true; _chkSpAutoShifter.Checked = true; _chkSpBlankets.Checked = true;
             });
             cardRules.Controls.Add(btnPresetGamer);
+            BindText(btnPresetGamer, "home.btn_preset_gamer");
 
-            Button btnPresetBalanced = CreateStyledButton("标准拟真", Color.FromArgb(45, 58, 78), 156, 420, 128, 34);
+            Button btnPresetBalanced = CreateStyledButton(I18n.T("home.btn_preset_balanced"), Color.FromArgb(45, 58, 78), 156, 420, 128, 34);
             btnPresetBalanced.Click += new EventHandler(delegate(object s, EventArgs e) {
                 _cmbSpAbs.SelectedIndex = 1; _cmbSpTc.SelectedIndex = 1;
                 _numSpTyreWear.Value = 100; _numSpFuelRate.Value = 100; _numSpDamage.Value = 50;
                 _chkSpPenalties.Checked = true; _numSpTyresOut.Value = 2; _chkSpStability.Checked = false; _chkSpAutoClutch.Checked = true; _chkSpBlankets.Checked = true;
             });
             cardRules.Controls.Add(btnPresetBalanced);
+            BindText(btnPresetBalanced, "home.btn_preset_balanced");
 
-            Button btnPresetPro = CreateStyledButton("硬核 Pro", AccentRed, 296, 420, 132, 34);
+            Button btnPresetPro = CreateStyledButton(I18n.T("home.btn_preset_pro"), AccentRed, 296, 420, 132, 34);
             btnPresetPro.Click += new EventHandler(delegate(object s, EventArgs e) {
                 _cmbSpAbs.SelectedIndex = 0; _cmbSpTc.SelectedIndex = 0;
                 _numSpTyreWear.Value = 100; _numSpFuelRate.Value = 100; _numSpDamage.Value = 100;
                 _chkSpPenalties.Checked = true; _numSpTyresOut.Value = 2; _chkSpStability.Checked = false; _chkSpAutoClutch.Checked = false; _chkSpAutoShifter.Checked = false; _chkSpBlankets.Checked = false;
             });
             cardRules.Controls.Add(btnPresetPro);
+            BindText(btnPresetPro, "home.btn_preset_pro");
 
-            Button btnRescan = CreateStyledButton("重新扫描车辆与赛道库", AccentGreen, 16, 480, 412, 38);
+            Button btnRescan = CreateStyledButton(I18n.T("home.btn_rescan"), AccentGreen, 16, 480, 412, 38);
             btnRescan.Click += new EventHandler(delegate(object s, EventArgs e) {
                 ScanContentAndRefreshUi();
-                MessageBox.Show(string.Format("扫描完成：共 {0} 辆车、{1} 条赛道布局。", _cars.Count, _tracks.Count), "扫描完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(I18n.F("home.rescan_done_msg", _cars.Count, _tracks.Count), I18n.T("home.rescan_done_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             });
             cardRules.Controls.Add(btnRescan);
+            BindText(btnRescan, "home.btn_rescan");
 
             page.Controls.Add(cardRules);
 
             // Bottom stats bar
-            Panel cardStats = CreateCard(16, 590, 970, 110, "游戏内容统计");
+            Panel cardStats = CreateCard(16, 590, 970, 110, "home.card_stats");
             _lblHomeStats = new Label();
             _lblHomeStats.Location = new Point(16, 46);
             _lblHomeStats.Size = new Size(936, 54);
             _lblHomeStats.ForeColor = TextMuted;
+            _lblHomeStats.Tag = "lbl_muted";
             cardStats.Controls.Add(_lblHomeStats);
             page.Controls.Add(cardStats);
 
@@ -1751,6 +1848,7 @@ namespace ACLanLauncher
 
         private void OnSpModeChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingI18n) return;
             int m = _cmbSpMode.SelectedIndex;
             // 0=Hotlap, 1=Practice, 2=Sprint, 3=Race, 4=Weekend
             _numSpPracticeMin.Enabled = (m == 1 || m == 4);
@@ -1774,7 +1872,7 @@ namespace ACLanLauncher
             TrackInfo track = _cmbSpTrack.SelectedItem as TrackInfo;
             if (car == null || track == null)
             {
-                MessageBox.Show("请先选择车辆和赛道。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("msg.select_car_track"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -1978,7 +2076,7 @@ namespace ACLanLauncher
         private void BuildModsPage(Panel page)
         {
             // Left: Installed MODs Manager
-            Panel cardList = CreateCard(16, 16, 660, 684, "已安装的用户 MOD 管理（支持安装与删除）");
+            Panel cardList = CreateCard(16, 16, 660, 684, "mods.card_list");
 
             // Drag & Drop banner
             Panel dropBanner = new Panel();
@@ -1999,18 +2097,20 @@ namespace ACLanLauncher
             });
 
             Label lblDrop = new Label();
-            lblDrop.Text = "将 MOD / AssettoServer / CSP 压缩包 (.zip/.7z/.rar) 拖入窗口或点击此处自动识别安装";
-            lblDrop.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Bold);
+            lblDrop.Text = I18n.T("mods.drop_banner");
+            lblDrop.Font = new Font(I18n.GetUiFontName(), 9.0f, FontStyle.Bold);
             lblDrop.ForeColor = Color.FromArgb(216, 180, 254);
-            lblDrop.Location = new Point(16, 22);
-            lblDrop.AutoSize = true;
+            lblDrop.Location = new Point(14, 8);
+            lblDrop.Size = new Size(600, 48);
+            lblDrop.TextAlign = ContentAlignment.MiddleCenter;
             dropBanner.Controls.Add(lblDrop);
+            BindText(lblDrop, "mods.drop_banner");
 
             EventHandler pickMod = new EventHandler(delegate(object s, EventArgs e) {
                 using (OpenFileDialog ofd = new OpenFileDialog())
                 {
-                    ofd.Title = "选择神力科莎 MOD 压缩包";
-                    ofd.Filter = "MOD 压缩包 (*.zip;*.7z;*.rar)|*.zip;*.7z;*.rar|ZIP 压缩包 (*.zip)|*.zip";
+                    ofd.Title = I18n.T("mods.ofd_title");
+                    ofd.Filter = I18n.T("mods.ofd_filter");
                     if (ofd.ShowDialog() == DialogResult.OK)
                     {
                         ProcessModArchiveInstall(ofd.FileName);
@@ -2022,27 +2122,28 @@ namespace ACLanLauncher
             cardList.Controls.Add(dropBanner);
 
             // Search, export & filter bar
-            _cmbModTypeFilter = CreateComboBox(16, 124, 104);
-            _cmbModTypeFilter.Items.AddRange(new object[] { "全部 MOD", "仅车辆 MOD", "仅赛道 MOD" });
-            _cmbModTypeFilter.SelectedIndex = 0;
-            _cmbModTypeFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { RefreshModsListView(); });
+            _cmbModTypeFilter = CreateBoundCombo(16, 124, 108, new string[] { "mods.filter.0", "mods.filter.1", "mods.filter.2" }, 0);
+            _cmbModTypeFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { if (!_isUpdatingI18n) RefreshModsListView(); });
             cardList.Controls.Add(_cmbModTypeFilter);
 
-            _txtModSearch = CreateTextBox(126, 124, 164, "");
+            _txtModSearch = CreateTextBox(130, 124, 158, "");
             _txtModSearch.TextChanged += new EventHandler(delegate(object s, EventArgs e) { RefreshModsListView(); });
             cardList.Controls.Add(_txtModSearch);
 
-            Button btnExportMod = CreateStyledButton("导出为 ZIP", AccentBlue, 298, 122, 124, 28);
+            Button btnExportMod = CreateStyledButton(I18n.T("mods.btn_export"), AccentBlue, 296, 122, 120, 28);
             btnExportMod.Click += new EventHandler(OnExportSelectedModsClick);
             cardList.Controls.Add(btnExportMod);
+            BindText(btnExportMod, "mods.btn_export");
 
-            Button btnOpenModFolder = CreateStyledButton("打开目录", Color.FromArgb(51, 58, 74), 430, 122, 94, 28);
+            Button btnOpenModFolder = CreateStyledButton(I18n.T("mods.btn_open_folder"), Color.FromArgb(51, 58, 74), 424, 122, 106, 28);
             btnOpenModFolder.Click += new EventHandler(OnOpenSelectedModFolderClick);
             cardList.Controls.Add(btnOpenModFolder);
+            BindText(btnOpenModFolder, "mods.btn_open_folder");
 
-            Button btnDeleteMod = CreateStyledButton("删除 MOD", AccentRed, 532, 122, 112, 28);
+            Button btnDeleteMod = CreateStyledButton(I18n.T("mods.btn_delete"), AccentRed, 538, 122, 106, 28);
             btnDeleteMod.Click += new EventHandler(OnDeleteSelectedModClick);
             cardList.Controls.Add(btnDeleteMod);
+            BindText(btnDeleteMod, "mods.btn_delete");
 
             _lvMods = new ListView();
             _lvMods.Location = new Point(16, 162);
@@ -2053,40 +2154,41 @@ namespace ACLanLauncher
             _lvMods.BackColor = BgInput;
             _lvMods.ForeColor = TextPrimary;
             _lvMods.BorderStyle = BorderStyle.FixedSingle;
-            _lvMods.Columns.Add("类型", 88);
-            _lvMods.Columns.Add("MOD 名称", 230);
-            _lvMods.Columns.Add("文件夹 ID", 150);
-            _lvMods.Columns.Add("作者", 145);
+            BindCol(_lvMods.Columns.Add(I18n.T("mods.col_type"), 88), "mods.col_type");
+            BindCol(_lvMods.Columns.Add(I18n.T("mods.col_name"), 230), "mods.col_name");
+            BindCol(_lvMods.Columns.Add(I18n.T("mods.col_id"), 150), "mods.col_id");
+            BindCol(_lvMods.Columns.Add(I18n.T("mods.col_author"), 145), "mods.col_author");
             cardList.Controls.Add(_lvMods);
 
             _lblModCount = new Label();
             _lblModCount.Location = new Point(16, 650);
             _lblModCount.Size = new Size(628, 24);
             _lblModCount.ForeColor = TextMuted;
-            _lblModCount.Text = "共扫描到 0 个用户 MOD（安全保护：列表仅显示用户 MOD，不会误删游戏自带和官方 DLC）";
+            _lblModCount.Tag = "lbl_muted";
+            _lblModCount.Text = I18n.T("mods.count_initial");
             cardList.Controls.Add(_lblModCount);
 
             page.Controls.Add(cardList);
 
             // Right: Popular Assetto Corsa MOD Websites
-            Panel cardSites = CreateCard(692, 16, 294, 684, "神力科莎热门 MOD 网站");
+            Panel cardSites = CreateCard(692, 16, 294, 684, "mods.card_sites");
 
-            string[,] sites = new string[,]
+            string[] siteUrls = new string[]
             {
-                { "Overtake.gg (原 RaceDepartment)", "全球最大神力科莎综合 MOD 社区，车辆/赛道/涂装/插件最全", "https://www.overtake.gg/downloads/categories/assetto-corsa.1/" },
-                { "Assetto World", "界面清爽、免注册高速下载的海量车辆与赛道 MOD 库", "https://www.assettoworld.com/" },
-                { "Vosán (漂移专精)", "漂移车包、山道与漂移赛道最全的热门 MOD 站", "https://www.vosan.co/" },
-                { "Shutoko Revival Project (首都高)", "神力科莎最火的东京首都高联机高速巡航地图", "https://shutokorevivalproject.com/" },
-                { "Race Sim Studio (RSS)", "顶级 F1 / GT3 / 方程式高精度赛车 MOD 团队", "https://racesimstudio.com/" },
-                { "VRC Modding Team", "高品质耐力赛、原型车与经典方程式 MOD", "https://www.virtual-racing-cars.com/" },
-                { "Assetto Corsa Club", "经典老牌免费车辆与赛道 MOD 精选集合", "https://assettocorsa.club/" }
+                "https://www.overtake.gg/downloads/categories/assetto-corsa.1/",
+                "https://www.assettoworld.com/",
+                "https://www.vosan.co/",
+                "https://shutokorevivalproject.com/",
+                "https://racesimstudio.com/",
+                "https://www.virtual-racing-cars.com/",
+                "https://assettocorsa.club/"
             };
 
-            for (int i = 0; i < sites.GetLength(0); i++)
+            for (int i = 0; i < siteUrls.Length; i++)
             {
-                string title = sites[i, 0];
-                string desc = sites[i, 1];
-                string url = sites[i, 2];
+                string titleKey = "mods.site." + i + ".title";
+                string descKey = "mods.site." + i + ".desc";
+                string url = siteUrls[i];
 
                 Panel siteCard = new Panel();
                 siteCard.Location = new Point(14, 48 + i * 88);
@@ -2096,24 +2198,27 @@ namespace ACLanLauncher
                 siteCard.Cursor = Cursors.Hand;
 
                 Label lTitle = new Label();
-                lTitle.Text = title + "  ↗";
-                lTitle.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Bold);
+                lTitle.Text = I18n.T(titleKey) + "  ↗";
+                lTitle.Font = new Font(I18n.GetUiFontName(), 9.1f, FontStyle.Bold);
                 lTitle.ForeColor = AccentBlue;
                 lTitle.Location = new Point(10, 8);
                 lTitle.AutoSize = true;
                 siteCard.Controls.Add(lTitle);
+                BindArrowText(lTitle, titleKey);
 
                 Label lDesc = new Label();
-                lDesc.Text = desc;
-                lDesc.Font = new Font("Microsoft YaHei UI", 8f, FontStyle.Regular);
+                lDesc.Text = I18n.T(descKey);
+                lDesc.Font = new Font(I18n.GetUiFontName(), 8f, FontStyle.Regular);
                 lDesc.ForeColor = TextMuted;
+                lDesc.Tag = "lbl_muted";
                 lDesc.Location = new Point(10, 30);
                 lDesc.Size = new Size(246, 42);
                 siteCard.Controls.Add(lDesc);
+                BindText(lDesc, descKey);
 
                 EventHandler openSite = new EventHandler(delegate(object s, EventArgs e) {
                     try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-                    catch (Exception ex) { MessageBox.Show("无法打开浏览器：\r\n" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    catch (Exception ex) { MessageBox.Show(I18n.F("mods.open_browser_err", ex.Message), I18n.T("common.error"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 });
                 siteCard.Click += openSite;
                 lTitle.Click += openSite;
@@ -2130,15 +2235,20 @@ namespace ACLanLauncher
             if (_lvMods == null) return;
             _installedMods.Clear();
 
+            string carTypeText = I18n.T("mods.type_car");
+            string trackTypeText = I18n.T("mods.type_track");
+            string unknownText = I18n.T("common.unknown");
+
             foreach (CarInfo c in _cars)
             {
                 if (c.Origin == ContentOrigin.UserMod)
                 {
                     InstalledModEntry entry = new InstalledModEntry();
-                    entry.Kind = "车辆 MOD";
+                    entry.IsCar = true;
+                    entry.Kind = carTypeText;
                     entry.Id = c.Id;
                     entry.Name = c.DisplayName;
-                    entry.Author = string.IsNullOrEmpty(c.Author) ? "未知" : c.Author;
+                    entry.Author = string.IsNullOrEmpty(c.Author) ? unknownText : c.Author;
                     entry.FolderPath = c.FolderPath;
                     _installedMods.Add(entry);
                 }
@@ -2151,10 +2261,11 @@ namespace ACLanLauncher
                 {
                     seenTrackFolders.Add(t.Id);
                     InstalledModEntry entry = new InstalledModEntry();
-                    entry.Kind = "赛道 MOD";
+                    entry.IsCar = false;
+                    entry.Kind = trackTypeText;
                     entry.Id = t.Id;
                     entry.Name = t.DisplayName;
-                    entry.Author = string.IsNullOrEmpty(t.Author) ? "未知" : t.Author;
+                    entry.Author = string.IsNullOrEmpty(t.Author) ? unknownText : t.Author;
                     entry.FolderPath = t.FolderPath;
                     _installedMods.Add(entry);
                 }
@@ -2168,8 +2279,8 @@ namespace ACLanLauncher
             int shown = 0;
             foreach (InstalledModEntry m in _installedMods)
             {
-                if (typeFilter == 1 && m.Kind != "车辆 MOD") continue;
-                if (typeFilter == 2 && m.Kind != "赛道 MOD") continue;
+                if (typeFilter == 1 && !m.IsCar) continue;
+                if (typeFilter == 2 && m.IsCar) continue;
                 if (!string.IsNullOrEmpty(kw) &&
                     m.Name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) < 0 &&
                     m.Id.IndexOf(kw, StringComparison.OrdinalIgnoreCase) < 0 &&
@@ -2188,14 +2299,14 @@ namespace ACLanLauncher
             }
             _lvMods.EndUpdate();
 
-            _lblModCount.Text = string.Format("共 {0} 个用户 MOD（当前显示 {1} 个）| 支持按住 Ctrl/Shift 多选后一键导出为 ZIP 分享给好友", _installedMods.Count, shown);
+            _lblModCount.Text = I18n.F("mods.count_fmt", _installedMods.Count, shown);
         }
 
         private void OnExportSelectedModsClick(object sender, EventArgs e)
         {
             if (_lvMods.SelectedItems.Count == 0)
             {
-                MessageBox.Show("请先在列表中选中 1 个或多个要导出的 MOD（按住 Ctrl 或 Shift 可多选）。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(I18n.T("mods.export_none"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -2210,7 +2321,7 @@ namespace ACLanLauncher
             }
             if (selected.Count == 0)
             {
-                MessageBox.Show("所选 MOD 目录不存在，请刷新列表后重试。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("mods.export_dir_missing"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -2220,8 +2331,8 @@ namespace ACLanLauncher
 
             using (SaveFileDialog sfd = new SaveFileDialog())
             {
-                sfd.Title = "导出 MOD 压缩包（可直接分享给好友拖入启动器安装）";
-                sfd.Filter = "ZIP 压缩包 (*.zip)|*.zip";
+                sfd.Title = I18n.T("mods.export_sfd_title");
+                sfd.Filter = I18n.T("mods.export_sfd_filter");
                 sfd.FileName = defaultName;
                 if (sfd.ShowDialog(this) != DialogResult.OK) return;
 
@@ -2235,7 +2346,7 @@ namespace ACLanLauncher
                     {
                         foreach (InstalledModEntry entry in selected)
                         {
-                            string basePrefix = entry.Kind == "车辆 MOD"
+                            string basePrefix = entry.IsCar
                                 ? ("content/cars/" + entry.Id)
                                 : ("content/tracks/" + entry.Id);
                             AddDirectoryToZip(archive, entry.FolderPath, basePrefix);
@@ -2244,9 +2355,8 @@ namespace ACLanLauncher
 
                     Cursor = Cursors.Default;
                     DialogResult openDir = MessageBox.Show(
-                        string.Format("成功导出 {0} 个 MOD 到压缩包：\r\n{1}\r\n\r\n好友收到此 ZIP 后，直接拖入本启动器窗口即可一键安装！\r\n是否立即打开导出文件所在文件夹？",
-                            selected.Count, outZip),
-                        "导出成功", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                        I18n.F("mods.export_ok_msg", selected.Count, outZip),
+                        I18n.T("mods.export_ok_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Information);
                     if (openDir == DialogResult.Yes)
                     {
                         Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + outZip + "\"") { UseShellExecute = true });
@@ -2255,7 +2365,7 @@ namespace ACLanLauncher
                 catch (Exception ex)
                 {
                     Cursor = Cursors.Default;
-                    MessageBox.Show("导出 MOD 压缩包失败：\r\n" + ex.Message, "导出失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(I18n.F("mods.export_err_msg", ex.Message), I18n.T("mods.export_err_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
         }
@@ -2275,7 +2385,7 @@ namespace ACLanLauncher
         {
             if (_lvMods.SelectedItems.Count == 0)
             {
-                MessageBox.Show("请先在列表中选中一个 MOD。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(I18n.T("mods.open_none"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             InstalledModEntry entry = _lvMods.SelectedItems[0].Tag as InstalledModEntry;
@@ -2286,15 +2396,15 @@ namespace ACLanLauncher
         {
             if (_lvMods.SelectedItems.Count == 0)
             {
-                MessageBox.Show("请先在列表中选中要删除的 MOD。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(I18n.T("mods.del_none"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             InstalledModEntry entry = _lvMods.SelectedItems[0].Tag as InstalledModEntry;
             if (entry == null || string.IsNullOrEmpty(entry.FolderPath)) return;
 
             DialogResult res = MessageBox.Show(
-                string.Format("确定要永久删除以下 MOD 吗？\r\n\r\n类型：{0}\r\n名称：{1}\r\n目录：{2}", entry.Kind, entry.Name, entry.FolderPath),
-                "确认删除 MOD", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                I18n.F("mods.del_confirm_msg", entry.Kind, entry.Name, entry.FolderPath),
+                I18n.T("mods.del_confirm_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
             if (res != DialogResult.Yes) return;
 
@@ -2305,11 +2415,11 @@ namespace ACLanLauncher
                     Directory.Delete(entry.FolderPath, true);
                 }
                 ScanContentAndRefreshUi();
-                MessageBox.Show("已成功删除 MOD：" + entry.Name, "删除完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(I18n.F("mods.del_done_msg", entry.Name), I18n.T("mods.del_done_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("删除 MOD 失败（请确认游戏未在运行中）：\r\n" + ex.Message, "删除失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(I18n.F("mods.del_err_msg", ex.Message), I18n.T("mods.del_err_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -2320,18 +2430,20 @@ namespace ACLanLauncher
         {
             TabControl subTabs = new TabControl();
             subTabs.Dock = DockStyle.Fill;
-            subTabs.Font = new Font("Microsoft YaHei UI", 9.8f, FontStyle.Bold);
+            subTabs.Font = new Font(I18n.GetUiFontName(), 9.6f, FontStyle.Bold);
             subTabs.Padding = new Point(16, 6);
 
-            TabPage tabJoin = new TabPage("  加入局域网房间  ");
+            TabPage tabJoin = new TabPage(I18n.T("lan.tab_join"));
             tabJoin.BackColor = BgDark;
             tabJoin.AutoScroll = true;
             BuildLanJoinSubTab(tabJoin);
+            BindText(tabJoin, "lan.tab_join");
 
-            TabPage tabHost = new TabPage("  主持局域网房间 (主机设置)  ");
+            TabPage tabHost = new TabPage(I18n.T("lan.tab_host"));
             tabHost.BackColor = BgDark;
             tabHost.AutoScroll = true;
             BuildLanHostSubTab(tabHost);
+            BindText(tabHost, "lan.tab_host");
 
             subTabs.TabPages.Add(tabJoin);
             subTabs.TabPages.Add(tabHost);
@@ -2340,12 +2452,13 @@ namespace ACLanLauncher
 
         private void BuildLanJoinSubTab(TabPage page)
         {
-            Panel cardList = CreateCard(14, 14, 962, 310, "自动发现的局域网房间（显示每个服务器使用的 MOD / DLC 名称）");
+            Panel cardList = CreateCard(14, 14, 962, 310, "join.card_list");
 
-            _btnRefreshRooms = CreateStyledButton("刷新房间列表", AccentBlue, 816, 6, 132, 26);
-            _btnRefreshRooms.Font = new Font("Microsoft YaHei UI", 8.6f, FontStyle.Bold);
+            _btnRefreshRooms = CreateStyledButton(I18n.T("join.btn_refresh"), AccentBlue, 798, 6, 150, 26);
+            _btnRefreshRooms.Font = new Font(I18n.GetUiFontName(), 8.5f, FontStyle.Bold);
             _btnRefreshRooms.Click += new EventHandler(OnRefreshRoomsClick);
             cardList.Controls.Add(_btnRefreshRooms);
+            BindText(_btnRefreshRooms, "join.btn_refresh");
 
             _lvRooms = new ListView();
             _lvRooms.Location = new Point(14, 48);
@@ -2355,68 +2468,71 @@ namespace ACLanLauncher
             _lvRooms.BackColor = BgInput;
             _lvRooms.ForeColor = TextPrimary;
             _lvRooms.BorderStyle = BorderStyle.FixedSingle;
-            _lvRooms.Columns.Add("房间名称", 180);
-            _lvRooms.Columns.Add("房主 IP", 115);
-            _lvRooms.Columns.Add("端口", 58);
-            _lvRooms.Columns.Add("赛道", 150);
-            _lvRooms.Columns.Add("使用的 MOD / DLC 名称", 245);
-            _lvRooms.Columns.Add("允许车辆 ID", 130);
-            _lvRooms.Columns.Add("密码", 48);
+            BindCol(_lvRooms.Columns.Add(I18n.T("join.col_room"), 180), "join.col_room");
+            BindCol(_lvRooms.Columns.Add(I18n.T("join.col_ip"), 115), "join.col_ip");
+            BindCol(_lvRooms.Columns.Add(I18n.T("join.col_port"), 58), "join.col_port");
+            BindCol(_lvRooms.Columns.Add(I18n.T("join.col_track"), 150), "join.col_track");
+            BindCol(_lvRooms.Columns.Add(I18n.T("join.col_tags"), 245), "join.col_tags");
+            BindCol(_lvRooms.Columns.Add(I18n.T("join.col_cars"), 130), "join.col_cars");
+            BindCol(_lvRooms.Columns.Add(I18n.T("join.col_pwd"), 48), "join.col_pwd");
             _lvRooms.SelectedIndexChanged += new EventHandler(OnRoomListSelected);
             cardList.Controls.Add(_lvRooms);
 
             page.Controls.Add(cardList);
 
-            Panel cardDirect = CreateCard(14, 338, 962, 300, "加入房间 / 直连设置 (局域网 / Radmin VPN / ZeroTier)");
+            Panel cardDirect = CreateCard(14, 338, 962, 300, "join.card_direct");
 
-            cardDirect.Controls.Add(CreateLegendBar(14, 44, 520));
+            cardDirect.Controls.Add(CreateLegendBar(14, 44, 580));
 
             _chkJoinAutoShifter = new CheckBox();
-            _chkJoinAutoShifter.Text = "进房时启用自动换挡 (Auto Shifter)";
+            _chkJoinAutoShifter.Text = I18n.T("join.chk_autoshifter");
             _chkJoinAutoShifter.Checked = true;
-            _chkJoinAutoShifter.Location = new Point(638, 46);
+            _chkJoinAutoShifter.Location = new Point(610, 46);
             _chkJoinAutoShifter.AutoSize = true;
             cardDirect.Controls.Add(_chkJoinAutoShifter);
+            BindText(_chkJoinAutoShifter, "join.chk_autoshifter");
 
-            cardDirect.Controls.Add(CreateFieldLabel("房主 IP 地址", 14, 78));
+            cardDirect.Controls.Add(CreateBoundFieldLabel("join.lbl_ip", 14, 78));
             _txtJoinIp = CreateTextBox(14, 98, 210, "127.0.0.1");
             cardDirect.Controls.Add(_txtJoinIp);
 
-            cardDirect.Controls.Add(CreateFieldLabel("游戏端口", 238, 78));
+            cardDirect.Controls.Add(CreateBoundFieldLabel("join.lbl_port", 238, 78));
             _numJoinPort = CreateNumeric(238, 98, 92, 1024, 65535, _config.DefaultPort);
             cardDirect.Controls.Add(_numJoinPort);
 
-            cardDirect.Controls.Add(CreateFieldLabel("HTTP 端口", 344, 78));
+            cardDirect.Controls.Add(CreateBoundFieldLabel("join.lbl_http_port", 344, 78));
             _numJoinHttpPort = CreateNumeric(344, 98, 92, 1024, 65535, _config.DefaultHttpPort);
             cardDirect.Controls.Add(_numJoinHttpPort);
 
-            Button btnProbe = CreateStyledButton("探测房间信息 (HTTP)", AccentBlue, 450, 94, 174, 30);
+            Button btnProbe = CreateStyledButton(I18n.T("join.btn_probe"), AccentBlue, 450, 94, 174, 30);
             btnProbe.Click += new EventHandler(OnProbeRoomClick);
             cardDirect.Controls.Add(btnProbe);
+            BindText(btnProbe, "join.btn_probe");
 
-            cardDirect.Controls.Add(CreateFieldLabel("房间密码 (如无留空)", 638, 78));
+            cardDirect.Controls.Add(CreateBoundFieldLabel("join.lbl_pwd", 638, 78));
             _txtJoinPassword = CreateTextBox(638, 98, 308, "");
             cardDirect.Controls.Add(_txtJoinPassword);
 
-            cardDirect.Controls.Add(CreateFieldLabel("选择出战车辆（含 自带 / DLC / MOD 图标标注）", 14, 144));
+            cardDirect.Controls.Add(CreateBoundFieldLabel("join.lbl_car", 14, 144));
             _cmbJoinCar = CreateComboBox(14, 166, 610);
             AttachOriginComboDraw(_cmbJoinCar);
             cardDirect.Controls.Add(_cmbJoinCar);
 
-            _btnJoinServer = CreateStyledButton("立即直连加入比赛 (acs.exe)", AccentRed, 638, 162, 308, 44);
+            _btnJoinServer = CreateStyledButton(I18n.T("join.btn_join"), AccentRed, 638, 162, 308, 44);
             _btnJoinServer.Click += new EventHandler(OnJoinServerClick);
             cardDirect.Controls.Add(_btnJoinServer);
 
             _lblJoinRoomDetail = new Label();
             _lblJoinRoomDetail.Location = new Point(14, 222);
-            _lblJoinRoomDetail.Size = new Size(732, 60);
+            _lblJoinRoomDetail.Size = new Size(722, 62);
             _lblJoinRoomDetail.ForeColor = AccentGreen;
-            _lblJoinRoomDetail.Text = "提示：点击上方自动发现的房间，或输入房主 IP 后点击“探测房间信息”，即可查看所需 MOD/DLC 并一键进房。\r\n若房主开启了【AI 车流模式】，进房玩家无需装服务端，只需点击右侧按钮装好 CSP 补丁即可！";
+            _lblJoinRoomDetail.Text = I18n.T("join.detail_default");
             cardDirect.Controls.Add(_lblJoinRoomDetail);
 
-            Button btnJoinAiGuide = CreateStyledButton("进 AI 房必看：CSP 安装向导", AccentPurple, 756, 226, 190, 40);
+            Button btnJoinAiGuide = CreateStyledButton(I18n.T("join.btn_ai_guide"), AccentPurple, 746, 226, 200, 40);
             btnJoinAiGuide.Click += new EventHandler(delegate(object s, EventArgs e) { ShowAiSetupGuideDialog(); });
             cardDirect.Controls.Add(btnJoinAiGuide);
+            BindText(btnJoinAiGuide, "join.btn_ai_guide");
 
             page.Controls.Add(cardDirect);
         }
@@ -2424,18 +2540,19 @@ namespace ACLanLauncher
         private void BuildLanHostSubTab(TabPage page)
         {
             // Left column: Room + Track + Cars
-            Panel cardRoom = CreateCard(14, 14, 480, 640, "房间基础信息、赛道与允许车辆");
+            Panel cardRoom = CreateCard(14, 14, 480, 640, "host.card_room");
 
-            cardRoom.Controls.Add(CreateFieldLabel("房间名称", 14, 44));
-            _txtRoomName = CreateTextBox(14, 64, 360, _config.PlayerName + " 的神力科莎联机房");
+            cardRoom.Controls.Add(CreateBoundFieldLabel("host.lbl_room_name", 14, 44));
+            _lastAutoRoomName = I18n.F("host.default_room_name", _config.PlayerName);
+            _txtRoomName = CreateTextBox(14, 64, 360, _lastAutoRoomName);
             cardRoom.Controls.Add(_txtRoomName);
 
-            cardRoom.Controls.Add(CreateFieldLabel("玩家人数", 384, 44));
+            cardRoom.Controls.Add(CreateBoundFieldLabel("host.lbl_max_clients", 384, 44));
             _numMaxClients = CreateNumeric(384, 64, 82, 2, 24, 8);
             cardRoom.Controls.Add(_numMaxClients);
 
             _chkHostUsePassword = new CheckBox();
-            _chkHostUsePassword.Text = "设置服务器密码";
+            _chkHostUsePassword.Text = I18n.T("host.chk_use_pwd");
             _chkHostUsePassword.Checked = false;
             _chkHostUsePassword.Location = new Point(14, 98);
             _chkHostUsePassword.AutoSize = true;
@@ -2445,63 +2562,66 @@ namespace ACLanLauncher
                 if (!_chkHostUsePassword.Checked) _txtHostPassword.Text = "";
             });
             cardRoom.Controls.Add(_chkHostUsePassword);
+            BindText(_chkHostUsePassword, "host.chk_use_pwd");
 
-            _txtHostPassword = CreateTextBox(142, 96, 240, "");
+            _txtHostPassword = CreateTextBox(162, 96, 208, "");
             _txtHostPassword.UseSystemPasswordChar = true;
             _txtHostPassword.Enabled = false;
             cardRoom.Controls.Add(_txtHostPassword);
 
             _chkShowHostPwd = new CheckBox();
-            _chkShowHostPwd.Text = "显示密码";
+            _chkShowHostPwd.Text = I18n.T("host.chk_show_pwd");
             _chkShowHostPwd.Checked = false;
             _chkShowHostPwd.Enabled = false;
-            _chkShowHostPwd.Location = new Point(390, 98);
+            _chkShowHostPwd.Location = new Point(378, 98);
             _chkShowHostPwd.AutoSize = true;
             _chkShowHostPwd.CheckedChanged += new EventHandler(delegate(object s, EventArgs e) {
                 _txtHostPassword.UseSystemPasswordChar = !_chkShowHostPwd.Checked;
             });
             cardRoom.Controls.Add(_chkShowHostPwd);
+            BindText(_chkShowHostPwd, "host.chk_show_pwd");
 
-            cardRoom.Controls.Add(CreateFieldLabel("选择地图 / 赛道布局（含图标标注）", 14, 130));
-            _cmbHostTrackFilter = CreateOriginFilterCombo(346, 126, 120);
-            _cmbHostTrackFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { RefreshHostTrackDropdown(); });
+            cardRoom.Controls.Add(CreateBoundFieldLabel("host.lbl_track", 14, 130));
+            _cmbHostTrackFilter = CreateOriginFilterCombo(340, 126, 126);
+            _cmbHostTrackFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { if (!_isUpdatingI18n) RefreshHostTrackDropdown(); });
             cardRoom.Controls.Add(_cmbHostTrackFilter);
 
             _cmbHostTrack = CreateComboBox(14, 152, 452);
             AttachOriginComboDraw(_cmbHostTrack);
             _cmbHostTrack.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) {
+                if (_isUpdatingI18n) return;
                 UpdateHostModWarning();
                 UpdateHostAiStatusUi();
             });
             cardRoom.Controls.Add(_cmbHostTrack);
 
-            cardRoom.Controls.Add(CreateFieldLabel("UDP/TCP 端口", 14, 190));
+            cardRoom.Controls.Add(CreateBoundFieldLabel("host.lbl_port", 14, 190));
             _numHostPort = CreateNumeric(14, 210, 102, 1024, 65535, _config.DefaultPort);
             cardRoom.Controls.Add(_numHostPort);
 
-            cardRoom.Controls.Add(CreateFieldLabel("HTTP 端口", 128, 190));
+            cardRoom.Controls.Add(CreateBoundFieldLabel("host.lbl_http_port", 128, 190));
             _numHostHttpPort = CreateNumeric(128, 210, 102, 1024, 65535, _config.DefaultHttpPort);
             cardRoom.Controls.Add(_numHostHttpPort);
 
-            cardRoom.Controls.Add(CreateFieldLabel("天气", 242, 190));
+            cardRoom.Controls.Add(CreateBoundFieldLabel("host.lbl_weather", 242, 190));
             _cmbHostWeather = CreateComboBox(242, 210, 114);
             _cmbHostWeather.Items.AddRange(new object[] { "3_clear", "4_mid_clear", "5_light_clouds", "6_mid_clouds", "7_heavy_clouds" });
             _cmbHostWeather.SelectedIndex = 0;
             cardRoom.Controls.Add(_cmbHostWeather);
 
-            cardRoom.Controls.Add(CreateFieldLabel("时间段", 364, 190));
+            cardRoom.Controls.Add(CreateBoundFieldLabel("host.lbl_time", 364, 190));
             _cmbHostTime = CreateComboBox(364, 210, 102);
             _cmbHostTime.Items.AddRange(new object[] { "09:30", "13:00", "16:30", "17:45" });
             _cmbHostTime.SelectedIndex = 1;
             cardRoom.Controls.Add(_cmbHostTime);
 
-            cardRoom.Controls.Add(CreateFieldLabel("允许车辆（点击行勾选/取消，支持搜索与来源筛选）", 14, 246));
-            _txtCarSearch = CreateTextBox(14, 266, 322, "");
+            cardRoom.Controls.Add(CreateBoundFieldLabel("host.lbl_cars", 14, 246));
+            _txtCarSearch = CreateTextBox(14, 266, 316, "");
             _txtCarSearch.TextChanged += new EventHandler(delegate(object s, EventArgs e) { RefreshHostCarList(); });
             cardRoom.Controls.Add(_txtCarSearch);
 
-            _cmbHostCarFilter = CreateOriginFilterCombo(346, 266, 120);
-            _cmbHostCarFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { RefreshHostCarList(); });
+            _cmbHostCarFilter = CreateOriginFilterCombo(340, 266, 126);
+            _cmbHostCarFilter.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) { if (!_isUpdatingI18n) RefreshHostCarList(); });
             cardRoom.Controls.Add(_cmbHostCarFilter);
 
             _lstHostCars = new ListBox();
@@ -2519,146 +2639,134 @@ namespace ACLanLauncher
             _lblHostModWarning = new Label();
             _lblHostModWarning.Location = new Point(14, 602);
             _lblHostModWarning.Size = new Size(452, 30);
-            _lblHostModWarning.Font = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Regular);
+            _lblHostModWarning.Font = new Font(I18n.GetUiFontName(), 8.2f, FontStyle.Regular);
             _lblHostModWarning.ForeColor = TextMuted;
             cardRoom.Controls.Add(_lblHostModWarning);
 
             page.Controls.Add(cardRoom);
 
             // Right top: Full Race Rules, Server Engine & AI Traffic
-            Panel cardHostRules = CreateCard(506, 14, 470, 412, "联机比赛阶段、AI 车流与物理规则");
+            Panel cardHostRules = CreateCard(506, 14, 470, 412, "host.card_rules");
 
-            cardHostRules.Controls.Add(CreateFieldLabel("比赛阶段模式", 14, 46));
-            _cmbHostMode = CreateComboBox(14, 66, 216);
-            _cmbHostMode.Items.AddRange(new object[] {
-                "自由练习赛 (仅练习)",
-                "冲刺赛 (短圈数正赛)",
-                "标准正赛 (练习 + 正赛)",
-                "完整比赛周末 (练习 + 排位 + 正赛)"
-            });
-            _cmbHostMode.SelectedIndex = 3;
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_mode", 14, 46));
+            _cmbHostMode = CreateBoundCombo(14, 66, 216, new string[] {
+                "host.mode.0", "host.mode.1", "host.mode.2", "host.mode.3"
+            }, 3);
             cardHostRules.Controls.Add(_cmbHostMode);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("练习(分)", 242, 46));
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_practice", 242, 46));
             _numHostPracticeMin = CreateNumeric(242, 66, 68, 0, 180, 15);
             cardHostRules.Controls.Add(_numHostPracticeMin);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("排位(分)", 318, 46));
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_qualify", 318, 46));
             _numHostQualifyMin = CreateNumeric(318, 66, 68, 0, 90, 10);
             cardHostRules.Controls.Add(_numHostQualifyMin);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("正赛圈", 394, 46));
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_laps", 394, 46));
             _numHostRaceLaps = CreateNumeric(394, 66, 62, 1, 100, 5);
             cardHostRules.Controls.Add(_numHostRaceLaps);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("ABS 允许规则", 14, 104));
-            _cmbHostAbs = CreateComboBox(14, 124, 216);
-            _cmbHostAbs.Items.AddRange(new object[] { "禁用 (0)", "原厂允许 (1)", "强制开启 (2)" });
-            _cmbHostAbs.SelectedIndex = 1;
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_abs", 14, 104));
+            _cmbHostAbs = CreateBoundCombo(14, 124, 216, new string[] { "host.assist.0", "host.assist.1", "host.assist.2" }, 1);
             cardHostRules.Controls.Add(_cmbHostAbs);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("TC 牵引力控制规则", 242, 104));
-            _cmbHostTc = CreateComboBox(242, 124, 214);
-            _cmbHostTc.Items.AddRange(new object[] { "禁用 (0)", "原厂允许 (1)", "强制开启 (2)" });
-            _cmbHostTc.SelectedIndex = 1;
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_tc", 242, 104));
+            _cmbHostTc = CreateBoundCombo(242, 124, 214, new string[] { "host.assist.0", "host.assist.1", "host.assist.2" }, 1);
             cardHostRules.Controls.Add(_cmbHostTc);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("轮胎磨损(%)", 14, 162));
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_tyre_wear", 14, 162));
             _numHostTyreWear = CreateNumeric(14, 182, 102, 0, 500, 100);
             cardHostRules.Controls.Add(_numHostTyreWear);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("油量消耗(%)", 126, 162));
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_fuel_rate", 126, 162));
             _numHostFuelRate = CreateNumeric(126, 182, 102, 0, 500, 100);
             cardHostRules.Controls.Add(_numHostFuelRate);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("碰撞车损(%)", 238, 162));
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_damage", 238, 162));
             _numHostDamage = CreateNumeric(238, 182, 102, 0, 100, 50);
             cardHostRules.Controls.Add(_numHostDamage);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("出界允许胎数", 350, 162));
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_tyres_out", 350, 162));
             _numHostTyresOut = CreateNumeric(350, 182, 106, 2, 4, 2);
             cardHostRules.Controls.Add(_numHostTyresOut);
 
             _chkHostStability = new CheckBox();
-            _chkHostStability.Text = "稳定控制";
+            _chkHostStability.Text = I18n.T("host.chk_stability");
             _chkHostStability.Checked = false;
             _chkHostStability.Location = new Point(14, 224);
             _chkHostStability.AutoSize = true;
             cardHostRules.Controls.Add(_chkHostStability);
+            BindText(_chkHostStability, "host.chk_stability");
 
             _chkHostAutoClutch = new CheckBox();
-            _chkHostAutoClutch.Text = "自动离合";
+            _chkHostAutoClutch.Text = I18n.T("host.chk_autoclutch");
             _chkHostAutoClutch.Checked = true;
             _chkHostAutoClutch.Location = new Point(116, 224);
             _chkHostAutoClutch.AutoSize = true;
             cardHostRules.Controls.Add(_chkHostAutoClutch);
+            BindText(_chkHostAutoClutch, "host.chk_autoclutch");
 
             _chkHostAutoShifter = new CheckBox();
-            _chkHostAutoShifter.Text = "自动换挡";
+            _chkHostAutoShifter.Text = I18n.T("host.chk_autoshifter");
             _chkHostAutoShifter.Checked = true;
-            _chkHostAutoShifter.Location = new Point(218, 224);
+            _chkHostAutoShifter.Location = new Point(226, 224);
             _chkHostAutoShifter.AutoSize = true;
             cardHostRules.Controls.Add(_chkHostAutoShifter);
+            BindText(_chkHostAutoShifter, "host.chk_autoshifter");
 
             _chkHostBlankets = new CheckBox();
-            _chkHostBlankets.Text = "暖胎毯";
+            _chkHostBlankets.Text = I18n.T("host.chk_blankets");
             _chkHostBlankets.Checked = true;
-            _chkHostBlankets.Location = new Point(320, 224);
+            _chkHostBlankets.Location = new Point(338, 224);
             _chkHostBlankets.AutoSize = true;
             cardHostRules.Controls.Add(_chkHostBlankets);
+            BindText(_chkHostBlankets, "host.chk_blankets");
 
             // Server Engine & AI Traffic Difficulty (AssettoServer)
-            cardHostRules.Controls.Add(CreateFieldLabel("联机服务端引擎", 14, 254));
-            _cmbServerEngine = CreateComboBox(14, 274, 202);
-            _cmbServerEngine.Items.AddRange(new object[] {
-                "官方服务端 (acServer - 纯真人)",
-                "AssettoServer (AI 车流，需 CSP)"
-            });
-            _cmbServerEngine.SelectedIndex = 0;
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_engine", 14, 254));
+            _cmbServerEngine = CreateBoundCombo(14, 274, 202, new string[] { "host.engine.0", "host.engine.1" }, 0);
             _cmbServerEngine.SelectedIndexChanged += new EventHandler(OnServerEngineSelectionChanged);
             cardHostRules.Controls.Add(_cmbServerEngine);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("AI 难度(按玩家水平)", 224, 254));
-            _cmbHostAiDifficulty = CreateComboBox(224, 274, 158);
-            _cmbHostAiDifficulty.Items.AddRange(new object[] {
-                "新手轻松 (65 km/h)",
-                "普通标准 (95 km/h)",
-                "进阶熟练 (125 km/h)",
-                "硬核穿梭 (155 km/h)"
-            });
-            _cmbHostAiDifficulty.SelectedIndex = 1;
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_ai_diff", 224, 254));
+            _cmbHostAiDifficulty = CreateBoundCombo(224, 274, 158, new string[] {
+                "host.ai_diff.0", "host.ai_diff.1", "host.ai_diff.2", "host.ai_diff.3"
+            }, 1);
             _cmbHostAiDifficulty.Enabled = false;
             cardHostRules.Controls.Add(_cmbHostAiDifficulty);
 
-            cardHostRules.Controls.Add(CreateFieldLabel("AI 数量", 390, 254));
+            cardHostRules.Controls.Add(CreateBoundFieldLabel("host.lbl_ai_count", 390, 254));
             _numHostAiCount = CreateNumeric(390, 274, 66, 2, 60, 16);
             _numHostAiCount.Enabled = false;
             cardHostRules.Controls.Add(_numHostAiCount);
 
             _lblHostAiStatus = new Label();
             _lblHostAiStatus.Location = new Point(14, 310);
-            _lblHostAiStatus.Size = new Size(274, 32);
-            _lblHostAiStatus.Font = new Font("Microsoft YaHei UI", 8.0f, FontStyle.Regular);
+            _lblHostAiStatus.Size = new Size(274, 34);
+            _lblHostAiStatus.Font = new Font(I18n.GetUiFontName(), 8.0f, FontStyle.Regular);
             _lblHostAiStatus.ForeColor = TextMuted;
-            _lblHostAiStatus.Text = "想加 AI 人机一起跑？点击右侧按钮查看保姆级安装与一键导入教程 →";
+            _lblHostAiStatus.Text = I18n.T("host.ai_status_off");
             cardHostRules.Controls.Add(_lblHostAiStatus);
 
-            Button btnHostAiGuide = CreateStyledButton("AI 人机安装教程 / 一键导入", AccentPurple, 294, 310, 162, 30);
-            btnHostAiGuide.Font = new Font("Microsoft YaHei UI", 8.6f, FontStyle.Bold);
+            Button btnHostAiGuide = CreateStyledButton(I18n.T("host.btn_ai_guide"), AccentPurple, 294, 310, 162, 30);
+            btnHostAiGuide.Font = new Font(I18n.GetUiFontName(), 8.4f, FontStyle.Bold);
             btnHostAiGuide.Click += new EventHandler(delegate(object s, EventArgs e) { ShowAiSetupGuideDialog(); });
             cardHostRules.Controls.Add(btnHostAiGuide);
+            BindText(btnHostAiGuide, "host.btn_ai_guide");
 
             // Server Action Buttons
-            _btnStartServer = CreateStyledButton("启动本地联机房", AccentGreen, 14, 352, 152, 42);
+            _btnStartServer = CreateStyledButton(I18n.T("host.btn_start_srv"), AccentGreen, 14, 352, 152, 42);
             _btnStartServer.Click += new EventHandler(OnStartServerClick);
             cardHostRules.Controls.Add(_btnStartServer);
+            BindText(_btnStartServer, "host.btn_start_srv");
 
-            _btnStopServer = CreateStyledButton("停止房间", AccentRed, 176, 352, 118, 42);
+            _btnStopServer = CreateStyledButton(I18n.T("host.btn_stop_srv"), AccentRed, 176, 352, 118, 42);
             _btnStopServer.Enabled = false;
             _btnStopServer.Click += new EventHandler(OnStopServerClick);
             cardHostRules.Controls.Add(_btnStopServer);
+            BindText(_btnStopServer, "host.btn_stop_srv");
 
-            _btnJoinOwnServer = CreateStyledButton("本机一键加入", AccentBlue, 304, 352, 152, 42);
+            _btnJoinOwnServer = CreateStyledButton(I18n.T("host.btn_join_own"), AccentBlue, 304, 352, 152, 42);
             _btnJoinOwnServer.Enabled = false;
             _btnJoinOwnServer.Click += new EventHandler(OnJoinOwnServerClick);
             cardHostRules.Controls.Add(_btnJoinOwnServer);
@@ -2666,20 +2774,20 @@ namespace ACLanLauncher
             page.Controls.Add(cardHostRules);
 
             // Right bottom: Host's own car selector + Server console
-            Panel cardConsole = CreateCard(506, 436, 470, 218, "房主出战车辆与服务器日志");
+            Panel cardConsole = CreateCard(506, 436, 470, 218, "host.card_console");
 
-            cardConsole.Controls.Add(CreateFieldLabel("本机加入时驾驶的车辆：", 14, 44));
-            _cmbHostMyCar = CreateComboBox(156, 40, 300);
+            cardConsole.Controls.Add(CreateBoundFieldLabel("host.lbl_my_car", 14, 44));
+            _cmbHostMyCar = CreateComboBox(166, 40, 290);
             AttachOriginComboDraw(_cmbHostMyCar);
             cardConsole.Controls.Add(_cmbHostMyCar);
 
-            Button btnCopyIp = CreateStyledButton("复制我的局域网 IP (" + GetPrimaryLocalIp() + ")", Color.FromArgb(51, 58, 74), 14, 72, 442, 26);
-            btnCopyIp.Click += new EventHandler(delegate(object s, EventArgs e) {
+            _btnCopyIp = CreateStyledButton(I18n.F("host.btn_copy_ip", GetPrimaryLocalIp()), Color.FromArgb(51, 58, 74), 14, 72, 442, 26);
+            _btnCopyIp.Click += new EventHandler(delegate(object s, EventArgs e) {
                 string ip = GetPrimaryLocalIp();
                 Clipboard.SetText(ip);
-                AppendServerLog("[提示] 已复制本机局域网 IP: " + ip);
+                AppendServerLog(I18n.F("host.log_copied_ip", ip));
             });
-            cardConsole.Controls.Add(btnCopyIp);
+            cardConsole.Controls.Add(_btnCopyIp);
 
             _rtbServerLog = new RichTextBox();
             _rtbServerLog.Location = new Point(14, 104);
@@ -2690,7 +2798,7 @@ namespace ACLanLauncher
             _rtbServerLog.BorderStyle = BorderStyle.FixedSingle;
             _rtbServerLog.ReadOnly = true;
             _rtbServerLog.Font = new Font("Consolas", 8.8f, FontStyle.Regular);
-            _rtbServerLog.Text = "等待启动本地联机服务器...\r\n提示：点击“启动本地联机房”将弹出确认框，确认后启动 acServer.exe 并开启局域网广播。\r\n";
+            _rtbServerLog.Text = I18n.T("host.log_waiting");
             cardConsole.Controls.Add(_rtbServerLog);
 
             page.Controls.Add(cardConsole);
@@ -2701,45 +2809,55 @@ namespace ACLanLauncher
         // ============================================================
         private void BuildSettingsPage(Panel page)
         {
-            Panel cardSet = CreateCard(16, 16, 560, 684, "启动器全局设置");
+            Panel cardSet = CreateCard(16, 16, 560, 684, "set.card_main");
 
-            cardSet.Controls.Add(CreateFieldLabel("神力科莎安装目录 (包含 acs.exe)", 16, 54));
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_ac_path", 16, 54));
             _txtAcPath = CreateTextBox(16, 76, 428, _config.AcPath);
             cardSet.Controls.Add(_txtAcPath);
 
-            Button btnBrowse = CreateStyledButton("浏览...", Color.FromArgb(55, 65, 81), 454, 74, 88, 28);
+            Button btnBrowse = CreateStyledButton(I18n.T("set.btn_browse"), Color.FromArgb(55, 65, 81), 454, 74, 88, 28);
             btnBrowse.Click += new EventHandler(OnBrowseAcPathClick);
             cardSet.Controls.Add(btnBrowse);
+            BindText(btnBrowse, "set.btn_browse");
 
-            Button btnAutoDetect = CreateStyledButton("自动检测 Steam 游戏路径", AccentBlue, 16, 114, 220, 34);
+            Button btnAutoDetect = CreateStyledButton(I18n.T("set.btn_autodetect"), AccentBlue, 16, 114, 240, 34);
             btnAutoDetect.Click += new EventHandler(OnAutoDetectClick);
             cardSet.Controls.Add(btnAutoDetect);
+            BindText(btnAutoDetect, "set.btn_autodetect");
 
-            cardSet.Controls.Add(CreateFieldLabel("车手昵称 (Driver Name)", 16, 166));
-            _txtPlayerName = CreateTextBox(16, 188, 340, _config.PlayerName);
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_player_name", 16, 166));
+            _txtPlayerName = CreateTextBox(16, 188, 316, _config.PlayerName);
             cardSet.Controls.Add(_txtPlayerName);
 
-            cardSet.Controls.Add(CreateFieldLabel("车队名称 (Team)", 16, 228));
-            _txtTeamName = CreateTextBox(16, 250, 340, _config.TeamName);
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_team_name", 16, 228));
+            _txtTeamName = CreateTextBox(16, 250, 316, _config.TeamName);
             cardSet.Controls.Add(_txtTeamName);
 
-            cardSet.Controls.Add(CreateFieldLabel("Steam64 ID / GUID (可选)", 16, 290));
-            _txtSteamGuid = CreateTextBox(16, 312, 340, _config.SteamGuid);
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_steam_guid", 16, 290));
+            _txtSteamGuid = CreateTextBox(16, 312, 316, _config.SteamGuid);
             cardSet.Controls.Add(_txtSteamGuid);
 
-            cardSet.Controls.Add(CreateFieldLabel("默认联机 UDP/TCP 端口", 16, 356));
-            _numSetDefaultPort = CreateNumeric(16, 378, 150, 1024, 65535, _config.DefaultPort);
-            cardSet.Controls.Add(_numSetDefaultPort);
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_language", 348, 166));
+            _cmbLanguage = CreateComboBox(348, 188, 194);
+            foreach (LanguageOption langOpt in I18n.SupportedLanguages)
+            {
+                _cmbLanguage.Items.Add(langOpt);
+            }
+            _cmbLanguage.SelectedIndex = I18n.GetLanguageIndex(I18n.CurrentLanguage);
+            _cmbLanguage.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) {
+                if (_isUpdatingI18n) return;
+                string newCode = I18n.GetCodeByIndex(_cmbLanguage.SelectedIndex);
+                _config.Language = newCode;
+                I18n.SetLanguage(newCode);
+                SaveConfig();
+                ApplyLanguageToUi();
+            });
+            cardSet.Controls.Add(_cmbLanguage);
 
-            cardSet.Controls.Add(CreateFieldLabel("默认联机 HTTP 查询端口", 190, 356));
-            _numSetDefaultHttpPort = CreateNumeric(190, 378, 166, 1024, 65535, _config.DefaultHttpPort);
-            cardSet.Controls.Add(_numSetDefaultHttpPort);
-
-            cardSet.Controls.Add(CreateFieldLabel("界面主题模式（即时切换）", 374, 356));
-            _cmbThemeMode = CreateComboBox(374, 378, 168);
-            _cmbThemeMode.Items.AddRange(new object[] { "深色模式 (Dark)", "浅色模式 (Light)" });
-            _cmbThemeMode.SelectedIndex = _config.DarkTheme ? 0 : 1;
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_theme", 348, 228));
+            _cmbThemeMode = CreateBoundCombo(348, 250, 194, new string[] { "set.theme.0", "set.theme.1" }, _config.DarkTheme ? 0 : 1);
             _cmbThemeMode.SelectedIndexChanged += new EventHandler(delegate(object s, EventArgs e) {
+                if (_isUpdatingI18n) return;
                 _config.DarkTheme = (_cmbThemeMode.SelectedIndex == 0);
                 ApplyThemePalette(_config.DarkTheme);
                 ApplyThemeToAllControls();
@@ -2747,74 +2865,93 @@ namespace ACLanLauncher
             });
             cardSet.Controls.Add(_cmbThemeMode);
 
-            cardSet.Controls.Add(CreateFieldLabel("AssettoServer.exe 路径（联机 AI 车流模式，支持下载压缩包后一键导入）", 16, 418));
-            _txtAssettoServerPath = CreateTextBox(16, 438, 250, _config.AssettoServerPath ?? "");
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_port", 16, 356));
+            _numSetDefaultPort = CreateNumeric(16, 378, 160, 1024, 65535, _config.DefaultPort);
+            cardSet.Controls.Add(_numSetDefaultPort);
+
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_http_port", 192, 356));
+            _numSetDefaultHttpPort = CreateNumeric(192, 378, 160, 1024, 65535, _config.DefaultHttpPort);
+            cardSet.Controls.Add(_numSetDefaultHttpPort);
+
+            cardSet.Controls.Add(CreateBoundFieldLabel("set.lbl_as_path", 16, 418));
+            _txtAssettoServerPath = CreateTextBox(16, 438, 240, _config.AssettoServerPath ?? "");
             cardSet.Controls.Add(_txtAssettoServerPath);
 
-            Button btnBrowseAs = CreateStyledButton("浏览...", Color.FromArgb(55, 65, 81), 272, 436, 62, 26);
+            Button btnBrowseAs = CreateStyledButton(I18n.T("set.btn_browse_short"), Color.FromArgb(55, 65, 81), 262, 436, 68, 26);
             btnBrowseAs.Click += new EventHandler(delegate(object s, EventArgs e) {
                 PromptSelectOrImportAssettoServer(false);
             });
             cardSet.Controls.Add(btnBrowseAs);
+            BindText(btnBrowseAs, "set.btn_browse_short");
 
-            Button btnImportAs = CreateStyledButton("一键导入包", AccentGreen, 340, 436, 90, 26);
+            Button btnImportAs = CreateStyledButton(I18n.T("set.btn_import_as"), AccentGreen, 336, 436, 94, 26);
             btnImportAs.Click += new EventHandler(delegate(object s, EventArgs e) {
                 PromptSelectOrImportAssettoServer(true);
             });
             cardSet.Controls.Add(btnImportAs);
+            BindText(btnImportAs, "set.btn_import_as");
 
-            Button btnAiGuideSet = CreateStyledButton("AI 安装教程", AccentPurple, 436, 436, 106, 26);
+            Button btnAiGuideSet = CreateStyledButton(I18n.T("set.btn_ai_guide"), AccentPurple, 436, 436, 106, 26);
             btnAiGuideSet.Click += new EventHandler(delegate(object s, EventArgs e) {
                 ShowAiSetupGuideDialog();
             });
             cardSet.Controls.Add(btnAiGuideSet);
+            BindText(btnAiGuideSet, "set.btn_ai_guide");
 
             _chkSetConfirmMod = new CheckBox();
-            _chkSetConfirmMod.Text = "拖入/安装 MOD 压缩包前弹出确认窗口";
+            _chkSetConfirmMod.Text = I18n.T("set.chk_confirm_mod");
             _chkSetConfirmMod.Checked = _config.ConfirmBeforeInstallMod;
             _chkSetConfirmMod.Location = new Point(16, 476);
             _chkSetConfirmMod.AutoSize = true;
             cardSet.Controls.Add(_chkSetConfirmMod);
+            BindText(_chkSetConfirmMod, "set.chk_confirm_mod");
 
             _chkSetConfirmHost = new CheckBox();
-            _chkSetConfirmHost.Text = "开启本地联机服务器前弹出确认窗口";
+            _chkSetConfirmHost.Text = I18n.T("set.chk_confirm_host");
             _chkSetConfirmHost.Checked = _config.ConfirmBeforeHost;
             _chkSetConfirmHost.Location = new Point(16, 504);
             _chkSetConfirmHost.AutoSize = true;
             cardSet.Controls.Add(_chkSetConfirmHost);
+            BindText(_chkSetConfirmHost, "set.chk_confirm_host");
 
-            Button btnSave = CreateStyledButton("保存全部设置", AccentGreen, 16, 542, 180, 42);
+            Button btnSave = CreateStyledButton(I18n.T("set.btn_save"), AccentGreen, 16, 542, 256, 42);
             btnSave.Click += new EventHandler(OnSaveSettingsClick);
             cardSet.Controls.Add(btnSave);
+            BindText(btnSave, "set.btn_save");
 
-            Button btnRestore = CreateStyledButton("还原原定默认设置", AccentRed, 212, 542, 180, 42);
+            Button btnRestore = CreateStyledButton(I18n.T("set.btn_restore"), AccentRed, 286, 542, 256, 42);
             btnRestore.Click += new EventHandler(OnRestoreDefaultSettingsClick);
             cardSet.Controls.Add(btnRestore);
+            BindText(btnRestore, "set.btn_restore");
 
-            Button btnOpenCfgDir = CreateStyledButton("打开游戏配置目录", Color.FromArgb(51, 58, 74), 16, 598, 180, 36);
+            Button btnOpenCfgDir = CreateStyledButton(I18n.T("set.btn_open_cfg"), Color.FromArgb(51, 58, 74), 16, 598, 256, 36);
             btnOpenCfgDir.Click += new EventHandler(delegate(object s, EventArgs e) {
                 OpenFolderSafe(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Assetto Corsa"));
             });
             cardSet.Controls.Add(btnOpenCfgDir);
+            BindText(btnOpenCfgDir, "set.btn_open_cfg");
 
-            Button btnOpenGameDir = CreateStyledButton("打开游戏根目录", Color.FromArgb(51, 58, 74), 212, 598, 180, 36);
+            Button btnOpenGameDir = CreateStyledButton(I18n.T("set.btn_open_game"), Color.FromArgb(51, 58, 74), 286, 598, 256, 36);
             btnOpenGameDir.Click += new EventHandler(delegate(object s, EventArgs e) {
                 OpenFolderSafe(_config.AcPath);
             });
             cardSet.Controls.Add(btnOpenGameDir);
+            BindText(btnOpenGameDir, "set.btn_open_game");
 
             page.Controls.Add(cardSet);
 
             // Right: Network & Firewall Diagnostics
-            Panel cardDiag = CreateCard(592, 16, 394, 684, "联机网络诊断与防火墙");
+            Panel cardDiag = CreateCard(592, 16, 394, 684, "set.card_diag");
 
-            Button btnFirewall = CreateStyledButton("一键放行联机防火墙端口 (管理员)", AccentRed, 16, 54, 362, 42);
+            Button btnFirewall = CreateStyledButton(I18n.T("set.btn_firewall"), AccentRed, 16, 54, 362, 42);
             btnFirewall.Click += new EventHandler(OnAddFirewallRulesClick);
             cardDiag.Controls.Add(btnFirewall);
+            BindText(btnFirewall, "set.btn_firewall");
 
-            Button btnRunDiag = CreateStyledButton("刷新本机网络与文件自检", AccentBlue, 16, 108, 362, 36);
+            Button btnRunDiag = CreateStyledButton(I18n.T("set.btn_run_diag"), AccentBlue, 16, 108, 362, 36);
             btnRunDiag.Click += new EventHandler(delegate(object s, EventArgs e) { RefreshDiagnostics(); });
             cardDiag.Controls.Add(btnRunDiag);
+            BindText(btnRunDiag, "set.btn_run_diag");
 
             _txtDiagLog = new TextBox();
             _txtDiagLog.Location = new Point(16, 158);
@@ -2836,8 +2973,8 @@ namespace ACLanLauncher
         private void OnRestoreDefaultSettingsClick(object sender, EventArgs e)
         {
             DialogResult res = MessageBox.Show(
-                "确定要将启动器的所有设置还原为原定默认值吗？\r\n（包含默认端口、单人/联机物理规则、确认弹窗开关，并自动重新检测 Steam 游戏路径；不会删除任何游戏或 MOD 文件）",
-                "确认还原默认设置", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                I18n.T("set.restore_confirm_msg"),
+                I18n.T("set.restore_confirm_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
             if (res != DialogResult.Yes) return;
 
@@ -2846,44 +2983,158 @@ namespace ACLanLauncher
             if (!string.IsNullOrEmpty(detected)) _config.AcPath = detected;
             string defaultAs = GetDefaultManagedAssettoServerExe();
             if (File.Exists(defaultAs)) _config.AssettoServerPath = defaultAs;
+            I18n.SetLanguage(I18n.DetectSystemLanguage());
             SaveConfig();
 
             // Sync Settings page UI
-            _txtAcPath.Text = _config.AcPath;
-            _txtPlayerName.Text = _config.PlayerName;
-            _txtTeamName.Text = _config.TeamName;
-            _txtSteamGuid.Text = _config.SteamGuid;
-            _numSetDefaultPort.Value = _config.DefaultPort;
-            _numSetDefaultHttpPort.Value = _config.DefaultHttpPort;
-            _txtAssettoServerPath.Text = _config.AssettoServerPath;
-            _cmbThemeMode.SelectedIndex = _config.DarkTheme ? 0 : 1;
+            _isUpdatingI18n = true;
+            try
+            {
+                _txtAcPath.Text = _config.AcPath;
+                _txtPlayerName.Text = _config.PlayerName;
+                _txtTeamName.Text = _config.TeamName;
+                _txtSteamGuid.Text = _config.SteamGuid;
+                _numSetDefaultPort.Value = _config.DefaultPort;
+                _numSetDefaultHttpPort.Value = _config.DefaultHttpPort;
+                _txtAssettoServerPath.Text = _config.AssettoServerPath;
+                _cmbThemeMode.SelectedIndex = _config.DarkTheme ? 0 : 1;
+                if (_cmbLanguage != null) _cmbLanguage.SelectedIndex = I18n.GetLanguageIndex(I18n.CurrentLanguage);
+                _chkSetConfirmMod.Checked = _config.ConfirmBeforeInstallMod;
+                _chkSetConfirmHost.Checked = _config.ConfirmBeforeHost;
+
+                // Reset Single Player & Host UI controls to standard defaults
+                _cmbSpMode.SelectedIndex = 1;
+                _numSpPracticeMin.Value = 15; _numSpQualifyMin.Value = 10; _numSpRaceLaps.Value = 5;
+                _numSpAiCount.Value = 7; _numSpAiLevel.Value = 92;
+                _cmbSpAbs.SelectedIndex = 1; _cmbSpTc.SelectedIndex = 1;
+                _numSpTyreWear.Value = 100; _numSpFuelRate.Value = 100; _numSpDamage.Value = 50;
+                _chkSpPenalties.Checked = true; _numSpTyresOut.Value = 2;
+                _chkSpStability.Checked = false; _chkSpAutoClutch.Checked = true; _chkSpAutoShifter.Checked = false; _chkSpBlankets.Checked = true;
+
+                _numHostPort.Value = _config.DefaultPort;
+                _numHostHttpPort.Value = _config.DefaultHttpPort;
+                _numJoinPort.Value = _config.DefaultPort;
+                _numJoinHttpPort.Value = _config.DefaultHttpPort;
+                _cmbHostMode.SelectedIndex = 3;
+                _numHostPracticeMin.Value = 15; _numHostQualifyMin.Value = 10; _numHostRaceLaps.Value = 5;
+                _cmbHostAbs.SelectedIndex = 1; _cmbHostTc.SelectedIndex = 1;
+                _numHostTyreWear.Value = 100; _numHostFuelRate.Value = 100; _numHostDamage.Value = 50;
+                _numHostTyresOut.Value = 2;
+                _chkHostStability.Checked = false; _chkHostAutoClutch.Checked = true; _chkHostAutoShifter.Checked = true; _chkHostBlankets.Checked = true;
+            }
+            finally
+            {
+                _isUpdatingI18n = false;
+            }
+
             ApplyThemePalette(_config.DarkTheme);
             ApplyThemeToAllControls();
-            _chkSetConfirmMod.Checked = _config.ConfirmBeforeInstallMod;
-            _chkSetConfirmHost.Checked = _config.ConfirmBeforeHost;
-
-            // Reset Single Player & Host UI controls to standard defaults
-            _cmbSpMode.SelectedIndex = 1;
-            _numSpPracticeMin.Value = 15; _numSpQualifyMin.Value = 10; _numSpRaceLaps.Value = 5;
-            _numSpAiCount.Value = 7; _numSpAiLevel.Value = 92;
-            _cmbSpAbs.SelectedIndex = 1; _cmbSpTc.SelectedIndex = 1;
-            _numSpTyreWear.Value = 100; _numSpFuelRate.Value = 100; _numSpDamage.Value = 50;
-            _chkSpPenalties.Checked = true; _numSpTyresOut.Value = 2;
-            _chkSpStability.Checked = false; _chkSpAutoClutch.Checked = true; _chkSpBlankets.Checked = true;
-
-            _numHostPort.Value = _config.DefaultPort;
-            _numHostHttpPort.Value = _config.DefaultHttpPort;
-            _numJoinPort.Value = _config.DefaultPort;
-            _numJoinHttpPort.Value = _config.DefaultHttpPort;
-            _cmbHostMode.SelectedIndex = 3;
-            _numHostPracticeMin.Value = 15; _numHostQualifyMin.Value = 10; _numHostRaceLaps.Value = 5;
-            _cmbHostAbs.SelectedIndex = 1; _cmbHostTc.SelectedIndex = 1;
-            _numHostTyreWear.Value = 100; _numHostFuelRate.Value = 100; _numHostDamage.Value = 50;
-            _numHostTyresOut.Value = 2;
-            _chkHostStability.Checked = false; _chkHostAutoClutch.Checked = true; _chkHostAutoShifter.Checked = true; _chkHostBlankets.Checked = true;
-
             ScanContentAndRefreshUi();
-            MessageBox.Show("已还原为原定默认设置！", "还原完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ApplyLanguageToUi();
+            MessageBox.Show(I18n.T("set.restore_done_msg"), I18n.T("set.restore_done_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void ApplyLanguageToUi()
+        {
+            _isUpdatingI18n = true;
+            try
+            {
+                Text = I18n.F("app.title", AppVersion);
+
+                for (int i = 0; i < _i18nControls.Count; i++)
+                {
+                    Control ctrl = _i18nControls[i].Key;
+                    string key = _i18nControls[i].Value;
+                    if (ctrl == null || ctrl.IsDisposed) continue;
+                    ctrl.Text = (key == "app.sidebar_sub") ? I18n.F(key, AppVersion) : I18n.T(key);
+                }
+
+                for (int i = 0; i < _i18nArrowControls.Count; i++)
+                {
+                    Control ctrl = _i18nArrowControls[i].Key;
+                    string key = _i18nArrowControls[i].Value;
+                    if (ctrl == null || ctrl.IsDisposed) continue;
+                    ctrl.Text = I18n.T(key) + "  ↗";
+                }
+
+                for (int i = 0; i < _i18nColumns.Count; i++)
+                {
+                    ColumnHeader col = _i18nColumns[i].Key;
+                    string key = _i18nColumns[i].Value;
+                    if (col != null) col.Text = I18n.T(key);
+                }
+
+                for (int i = 0; i < _i18nCombos.Count; i++)
+                {
+                    ComboBox cb = _i18nCombos[i].Key;
+                    string[] keys = _i18nCombos[i].Value;
+                    if (cb == null || cb.IsDisposed || keys == null) continue;
+                    int savedIdx = cb.SelectedIndex;
+                    cb.BeginUpdate();
+                    cb.Items.Clear();
+                    for (int k = 0; k < keys.Length; k++) cb.Items.Add(I18n.T(keys[k]));
+                    if (savedIdx >= 0 && savedIdx < cb.Items.Count) cb.SelectedIndex = savedIdx;
+                    else if (cb.Items.Count > 0) cb.SelectedIndex = 0;
+                    cb.EndUpdate();
+                }
+
+                if (_cmbLanguage != null && !_cmbLanguage.IsDisposed)
+                {
+                    int targetLangIdx = I18n.GetLanguageIndex(I18n.CurrentLanguage);
+                    if (_cmbLanguage.SelectedIndex != targetLangIdx) _cmbLanguage.SelectedIndex = targetLangIdx;
+                }
+
+                if (_lblIpBanner != null) _lblIpBanner.Text = I18n.F("top.ip_banner", GetPrimaryLocalIp());
+                if (_btnCopyIp != null) _btnCopyIp.Text = I18n.F("host.btn_copy_ip", GetPrimaryLocalIp());
+
+                if (_txtRoomName != null && string.Equals(_txtRoomName.Text, _lastAutoRoomName, StringComparison.Ordinal))
+                {
+                    _lastAutoRoomName = I18n.F("host.default_room_name", _config.PlayerName);
+                    _txtRoomName.Text = _lastAutoRoomName;
+                }
+
+                if (_lblJoinRoomDetail != null && (_lvRooms == null || _lvRooms.SelectedItems.Count == 0))
+                {
+                    _lblJoinRoomDetail.Text = I18n.T("join.detail_default");
+                }
+
+                if (_rtbServerLog != null && _serverProcess == null)
+                {
+                    _rtbServerLog.Text = I18n.T("host.log_waiting");
+                }
+
+                bool validAc = !string.IsNullOrEmpty(_config.AcPath) && File.Exists(Path.Combine(_config.AcPath, "acs.exe"));
+                if (_lblStatusBadge != null)
+                {
+                    _lblStatusBadge.Text = validAc ? I18n.T("status.detected") : I18n.T("status.not_found");
+                    _lblStatusBadge.ForeColor = validAc ? AccentGreen : AccentRed;
+                }
+
+                RefreshHomeStatsLabel();
+                UpdateGameRunningUi(true);
+                RefreshModsListView();
+                RefreshRoomListView();
+                UpdateHostModWarning();
+                UpdateHostAiStatusUi();
+                RefreshDiagnostics();
+
+                if (_cmbSpCar != null) _cmbSpCar.Invalidate();
+                if (_cmbSpTrack != null) _cmbSpTrack.Invalidate();
+                if (_cmbHostTrack != null) _cmbHostTrack.Invalidate();
+                if (_cmbJoinCar != null) _cmbJoinCar.Invalidate();
+                if (_cmbHostMyCar != null) _cmbHostMyCar.Invalidate();
+                if (_lstHostCars != null) _lstHostCars.Invalidate();
+            }
+            finally
+            {
+                _isUpdatingI18n = false;
+            }
+
+            if (_dpiScaler != null)
+            {
+                _dpiScaler.UpdateFontFamily(I18n.GetUiFontName());
+            }
+            Invalidate(true);
         }
 
         // ============================================================
@@ -2932,11 +3183,12 @@ namespace ACLanLauncher
 
             DrawOriginBadge(e.Graphics, car.Origin, e.Bounds.X + ScalePx(26), e.Bounds.Y, e.Bounds.Height);
 
-            int textX = e.Bounds.X + ScalePx(92);
+            int textX = e.Bounds.X + ScalePx(98);
+            string uiFont = I18n.GetUiFontName();
             using (SolidBrush brMain = new SolidBrush(TextPrimary))
             using (SolidBrush brSub = new SolidBrush(TextMuted))
-            using (Font fMain = new Font("Microsoft YaHei UI", 8.8f * fontScale, isChecked ? FontStyle.Bold : FontStyle.Regular))
-            using (Font fSub = new Font("Microsoft YaHei UI", 7.8f * fontScale, FontStyle.Regular))
+            using (Font fMain = new Font(uiFont, 8.8f * fontScale, isChecked ? FontStyle.Bold : FontStyle.Regular))
+            using (Font fSub = new Font(uiFont, 7.8f * fontScale, FontStyle.Regular))
             {
                 SizeF sz = e.Graphics.MeasureString(car.DisplayName, fMain);
                 float textY = e.Bounds.Y + (e.Bounds.Height - sz.Height) / 2f;
@@ -3006,12 +3258,12 @@ namespace ACLanLauncher
             if (hasMod)
             {
                 _lblHostModWarning.ForeColor = Color.FromArgb(216, 180, 254);
-                _lblHostModWarning.Text = string.Format("已选车辆：{0} 辆 | ⚠ 包含用户 MOD，好友必须安装相同 MOD 才能进房", _selectedHostCarIds.Count);
+                _lblHostModWarning.Text = I18n.F("host.mod_warn_has", _selectedHostCarIds.Count);
             }
             else
             {
                 _lblHostModWarning.ForeColor = TextMuted;
-                _lblHostModWarning.Text = string.Format("已选车辆：{0} 辆 | 所选内容均为官方自带 / DLC", _selectedHostCarIds.Count);
+                _lblHostModWarning.Text = I18n.F("host.mod_warn_clean", _selectedHostCarIds.Count);
             }
         }
 
@@ -3035,11 +3287,11 @@ namespace ACLanLauncher
                     psi.CreateNoWindow = true;
                     Process p = Process.Start(psi);
                     p.WaitForExit();
-                    if (p.ExitCode != 0) throw new Exception("7-Zip 解压失败，退出码：" + p.ExitCode);
+                    if (p.ExitCode != 0) throw new Exception("7-Zip exit code: " + p.ExitCode);
                 }
                 else
                 {
-                    throw new InvalidOperationException("当前系统未检测到 7-Zip，暂仅原生支持 .zip 格式压缩包。\r\n请下载 .zip 格式版本，或安装 7-Zip 后再导入。");
+                    throw new InvalidOperationException(I18n.T("msg.7z_missing"));
                 }
             }
         }
@@ -3074,9 +3326,8 @@ namespace ACLanLauncher
                 if (items.Count == 0)
                 {
                     MessageBox.Show(
-                        "未能在此压缩包中识别出神力科莎的【车辆/赛道 MOD】、【AssettoServer 服务端】或【CSP 补丁 (dwrite.dll)】。\r\n\r\n" +
-                        "提示：若你下载的是 Linux/macOS 版服务端，请改下 assetto-server-win-x64.zip。",
-                        "未识别的压缩包内容", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        I18n.T("msg.archive_unrecognized_msg"),
+                        I18n.T("msg.archive_unrecognized_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -3091,19 +3342,19 @@ namespace ACLanLauncher
                         installedCount++;
                     }
                     ScanContentAndRefreshUi();
-                    MessageBox.Show(string.Format("MOD 安装成功！共安装/更新 {0} 项内容，已刷新所有列表。", installedCount),
-                        "安装完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(I18n.F("msg.mod_install_ok_msg", installedCount),
+                        I18n.T("msg.mod_install_ok_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
             catch (InvalidOperationException ioe)
             {
                 Cursor = Cursors.Default;
-                MessageBox.Show(ioe.Message, "不支持的压缩格式", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(ioe.Message, I18n.T("msg.unsupported_archive_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
                 Cursor = Cursors.Default;
-                MessageBox.Show("解析或安装压缩包时出错：\r\n" + ex.Message, "安装失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(I18n.F("msg.archive_err_msg", ex.Message), I18n.T("msg.archive_err_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -3152,7 +3403,7 @@ namespace ACLanLauncher
                     if (!string.IsNullOrEmpty(srvDir) && File.Exists(Path.Combine(srvDir, "coreclr.dll")))
                     {
                         isReady = true;
-                        return "服务端自带独立运行库 (Self-Contained)";
+                        return I18n.T("ai.net_embedded");
                     }
                 }
 
@@ -3190,11 +3441,11 @@ namespace ACLanLauncher
                         isReady = true;
                         return "ASP.NET Core " + versions[versions.Count - 1];
                     }
-                    return "仅检测到旧版 (" + versions[versions.Count - 1] + ")，建议安装 .NET 8.0";
+                    return I18n.F("ai.net_old", versions[versions.Count - 1]);
                 }
             }
             catch { }
-            return "未检测到 Microsoft.AspNetCore.App 8.0";
+            return I18n.T("ai.net_none");
         }
 
         private bool HasTrackAiSpline(TrackInfo track)
@@ -3216,6 +3467,7 @@ namespace ACLanLauncher
 
         private void OnServerEngineSelectionChanged(object sender, EventArgs e)
         {
+            if (_isUpdatingI18n) return;
             bool aiOn = (_cmbServerEngine != null && _cmbServerEngine.SelectedIndex == 1);
             if (_cmbHostAiDifficulty != null) _cmbHostAiDifficulty.Enabled = aiOn;
             if (_numHostAiCount != null) _numHostAiCount.Enabled = aiOn;
@@ -3251,7 +3503,7 @@ namespace ACLanLauncher
             if (!aiOn)
             {
                 _lblHostAiStatus.ForeColor = TextMuted;
-                _lblHostAiStatus.Text = "当前：纯真人联机。想加 AI 人机车流？点右侧【AI 人机安装教程】一键部署 →";
+                _lblHostAiStatus.Text = I18n.T("host.ai_status_off");
                 return;
             }
 
@@ -3263,22 +3515,22 @@ namespace ACLanLauncher
             if (!srvOk)
             {
                 _lblHostAiStatus.ForeColor = Color.FromArgb(245, 158, 11);
-                _lblHostAiStatus.Text = "⚠ 尚未绑定 AssettoServer！下载后点右侧【AI 人机安装教程】一键自动安装 →";
+                _lblHostAiStatus.Text = I18n.T("host.ai_status_no_srv");
             }
             else if (!cspOk)
             {
                 _lblHostAiStatus.ForeColor = Color.FromArgb(245, 158, 11);
-                _lblHostAiStatus.Text = "⚠ 服务端已就绪，但本机尚未安装 CSP 补丁！请点右侧按钮一键安装 CSP →";
+                _lblHostAiStatus.Text = I18n.T("host.ai_status_no_csp");
             }
             else if (!trkOk)
             {
                 _lblHostAiStatus.ForeColor = Color.FromArgb(245, 158, 11);
-                _lblHostAiStatus.Text = "⚠ 当前赛道缺少 AI 路线 (fast_lane.ai)，请更换自带/DLC 赛道或首都高 SRP 含 AI 图";
+                _lblHostAiStatus.Text = I18n.T("host.ai_status_no_trk");
             }
             else
             {
                 _lblHostAiStatus.ForeColor = AccentGreen;
-                _lblHostAiStatus.Text = "✔ AI 车流环境已就绪（服务端 + CSP + 赛道 AI 路线齐全，赛程已锁定为无限练习）";
+                _lblHostAiStatus.Text = I18n.T("host.ai_status_ready");
             }
         }
 
@@ -3294,10 +3546,8 @@ namespace ACLanLauncher
             if (confirmFirst)
             {
                 DialogResult dr = MessageBox.Show(
-                    string.Format("检测到【AssettoServer 联机 AI 服务端】安装包：\r\n{0}\r\n\r\n" +
-                    "是否自动解压安装到独立安全目录（避免污染神力科莎根目录）：\r\n{1}\r\n并自动绑定到启动器？",
-                    sourceLabel, destDir),
-                    "识别到 AssettoServer 服务端", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    I18n.F("ai.as_confirm_msg", sourceLabel, destDir),
+                    I18n.T("ai.as_confirm_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (dr != DialogResult.Yes) return true;
             }
 
@@ -3321,12 +3571,8 @@ namespace ACLanLauncher
             RefreshDiagnostics();
 
             MessageBox.Show(
-                "AssettoServer 服务端已自动解压安装并完成绑定！\r\n\r\n" +
-                "安装位置：" + destExe + "\r\n\r\n" +
-                "下一步提醒：\r\n" +
-                "1. 确保房主与进房好友均已安装【CSP 补丁 (dwrite.dll)】；\r\n" +
-                "2. 若开服秒退，请在《AI 安装教程》第 2 步安装微软 .NET 8 运行库。",
-                "AssettoServer 一键部署完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                I18n.F("ai.as_done_msg", destExe),
+                I18n.T("ai.as_done_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return true;
         }
 
@@ -3352,18 +3598,16 @@ namespace ACLanLauncher
 
             if (IsGameProcessRunning())
             {
-                MessageBox.Show("检测到神力科莎 (acs.exe) 正在运行，文件被占用。\r\n请先关闭游戏后再安装 CSP 补丁！",
-                    "请先关闭游戏", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("ai.csp_game_running"),
+                    I18n.T("ai.csp_game_running_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return true;
             }
 
             if (confirmFirst)
             {
                 DialogResult dr = MessageBox.Show(
-                    string.Format("检测到【CSP 补丁 (Custom Shaders Patch)】安装包：\r\n{0}\r\n\r\n" +
-                    "是否将 dwrite.dll 与 extension 文件夹自动安装到神力科莎根目录：\r\n{1} ？\r\n（这是开启与加入 AI 车流联机房的全员必备补丁）",
-                    sourceLabel, _config.AcPath),
-                    "识别到 CSP 补丁包", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    I18n.F("ai.csp_confirm_msg", sourceLabel, _config.AcPath),
+                    I18n.T("ai.csp_confirm_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (dr != DialogResult.Yes) return true;
             }
 
@@ -3374,9 +3618,8 @@ namespace ACLanLauncher
             RefreshDiagnostics();
 
             MessageBox.Show(
-                "CSP 补丁 (Custom Shaders Patch) 已成功安装到神力科莎根目录！\r\n\r\n" +
-                "提示：如果好友也要进你的 AI 人机房，把这个压缩包发给好友，让好友直接拖进启动器即可一键安装！",
-                "CSP 补丁安装成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                I18n.T("ai.csp_done_msg"),
+                I18n.T("ai.csp_done_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return true;
         }
 
@@ -3430,18 +3673,14 @@ namespace ACLanLauncher
                         autoFound.IndexOf("osx", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         MessageBox.Show(
-                            "在你的下载目录中发现了：\r\n" + Path.GetFileName(autoFound) + "\r\n\r\n" +
-                            "注意：这是 Linux / macOS 版本的服务端，无法在 Windows 运行！\r\n请重新下载文件名包含 win-x64 的【assetto-server-win-x64.zip】。",
-                            "下错系统版本啦", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            I18n.F("ai.as_wrong_os_msg", Path.GetFileName(autoFound)),
+                            I18n.T("ai.as_wrong_os_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                     else
                     {
                         DialogResult ask = MessageBox.Show(
-                            "自动在你的【下载 / 桌面】文件夹中找到了安装包：\r\n" + autoFound + "\r\n\r\n" +
-                            "点击【是】立即自动解压到安全目录并完成绑定（推荐）；\r\n" +
-                            "点击【否】手动浏览选择其他位置的文件；\r\n" +
-                            "点击【取消】返回。",
-                            "发现已下载的 AssettoServer 压缩包", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                            I18n.F("ai.as_found_msg", autoFound),
+                            I18n.T("ai.as_found_title"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                         if (ask == DialogResult.Cancel) return;
                         if (ask == DialogResult.Yes)
                         {
@@ -3455,9 +3694,9 @@ namespace ACLanLauncher
             using (OpenFileDialog ofd = new OpenFileDialog())
             {
                 ofd.Title = autoScanDownloadsFirst
-                    ? "请选择下载好的 assetto-server-win-x64.zip 压缩包（或已解压的 AssettoServer.exe）"
-                    : "选择 AssettoServer.exe 或其压缩包 (.zip/.7z/.rar)";
-                ofd.Filter = "AssettoServer 压缩包或程序 (*.zip;*.7z;*.rar;AssettoServer.exe)|*.zip;*.7z;*.rar;AssettoServer.exe|可执行文件 (*.exe)|*.exe|所有文件 (*.*)|*.*";
+                    ? I18n.T("ai.as_ofd_auto")
+                    : I18n.T("ai.as_ofd_manual");
+                ofd.Filter = I18n.T("ai.as_ofd_filter");
                 if (ofd.ShowDialog(this) != DialogResult.OK) return;
 
                 string picked = ofd.FileName;
@@ -3475,10 +3714,8 @@ namespace ACLanLauncher
                 if (!string.IsNullOrEmpty(acDirTrim) && string.Equals(pickedDirTrim, acDirTrim, StringComparison.OrdinalIgnoreCase))
                 {
                     MessageBox.Show(
-                        "⚠ 警告：检测到你把 AssettoServer 解压到了《神力科莎》游戏根目录！\r\n\r\n" +
-                        "官方明确禁止将 AssettoServer 直接混入游戏根目录（其自带的 steam_api64.dll 会与游戏本体冲突）。\r\n" +
-                        "请将 assetto-server-win-x64.zip 重新导入（直接拖进本启动器即可自动装到独立目录），并在 Steam 验证一次游戏完整性。",
-                        "目录冲突风险提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        I18n.T("ai.as_conflict_msg"),
+                        I18n.T("ai.as_conflict_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -3487,7 +3724,7 @@ namespace ACLanLauncher
                 SaveConfig();
                 UpdateHostAiStatusUi();
                 RefreshDiagnostics();
-                MessageBox.Show("已成功绑定 AssettoServer 路径：\r\n" + picked, "绑定成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(I18n.F("ai.as_bind_ok_msg", picked), I18n.T("ai.as_bind_ok_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -3501,11 +3738,8 @@ namespace ACLanLauncher
                 if (!string.IsNullOrEmpty(autoFound))
                 {
                     DialogResult ask = MessageBox.Show(
-                        "自动在你的【下载 / 桌面】文件夹中找到了 CSP 补丁压缩包：\r\n" + autoFound + "\r\n\r\n" +
-                        "点击【是】立即自动将 dwrite.dll 与 extension 安装到神力科莎根目录；\r\n" +
-                        "点击【否】手动浏览选择其他位置的文件；\r\n" +
-                        "点击【取消】返回。",
-                        "发现已下载的 CSP 补丁包", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                        I18n.F("ai.csp_found_msg", autoFound),
+                        I18n.T("ai.csp_found_title"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                     if (ask == DialogResult.Cancel) return;
                     if (ask == DialogResult.Yes)
                     {
@@ -3517,8 +3751,8 @@ namespace ACLanLauncher
 
             using (OpenFileDialog ofd = new OpenFileDialog())
             {
-                ofd.Title = "请选择下载好的 CSP 补丁压缩包 (如 lights-patch-v0.2.xx.zip) 或解压出的 dwrite.dll";
-                ofd.Filter = "CSP 补丁压缩包或 dwrite.dll (*.zip;*.7z;*.rar;dwrite.dll)|*.zip;*.7z;*.rar;dwrite.dll|所有文件 (*.*)|*.*";
+                ofd.Title = I18n.T("ai.csp_ofd_title");
+                ofd.Filter = I18n.T("ai.csp_ofd_filter");
                 if (ofd.ShowDialog(this) != DialogResult.OK) return;
 
                 string picked = ofd.FileName;
@@ -3530,8 +3764,8 @@ namespace ACLanLauncher
                         TryInstallCspFromStaging(parent, picked, true);
                         return;
                     }
-                    MessageBox.Show("所选 dwrite.dll 同级目录下未找到 extension 文件夹，请直接选择完整的 CSP .zip 压缩包导入！",
-                        "文件不完整", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(I18n.T("ai.csp_incomplete_msg"),
+                        I18n.T("ai.csp_incomplete_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -3541,10 +3775,11 @@ namespace ACLanLauncher
 
         private void ShowAiSetupGuideDialog()
         {
+            string uiFont = I18n.GetUiFontName();
             Form dlg = new Form();
             dlg.AutoScaleMode = AutoScaleMode.None;
             dlg.AutoScroll = true;
-            dlg.Text = "联机 AI 人机 (AssettoServer 车流模式) 保姆级安装教程与一键部署";
+            dlg.Text = I18n.T("aiguide.title");
             dlg.ClientSize = new Size(780, 650);
             dlg.StartPosition = FormStartPosition.CenterParent;
             dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -3552,7 +3787,7 @@ namespace ACLanLauncher
             dlg.MinimizeBox = false;
             dlg.BackColor = BgDark;
             dlg.ForeColor = TextPrimary;
-            dlg.Font = new Font("Microsoft YaHei UI", 9f, FontStyle.Regular);
+            dlg.Font = new Font(uiFont, 9f, FontStyle.Regular);
 
             // Top Banner
             Panel header = new Panel();
@@ -3567,16 +3802,16 @@ namespace ACLanLauncher
             header.Controls.Add(purpleBar);
 
             Label lblTitle = new Label();
-            lblTitle.Text = "联机 AI 人机 (AssettoServer 车流模式) 保姆级安装与一键部署";
-            lblTitle.Font = new Font("Microsoft YaHei UI", 12f, FontStyle.Bold);
+            lblTitle.Text = I18n.T("aiguide.banner_title");
+            lblTitle.Font = new Font(uiFont, 12f, FontStyle.Bold);
             lblTitle.ForeColor = TextPrimary;
             lblTitle.Location = new Point(18, 10);
             lblTitle.AutoSize = true;
             header.Controls.Add(lblTitle);
 
             Label lblSub = new Label();
-            lblSub.Text = "下载完压缩包不知道干什么？按下面 3 步点【自动扫描下载夹 / 一键安装】，启动器全自动帮你解压并配置！";
-            lblSub.Font = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Regular);
+            lblSub.Text = I18n.T("aiguide.banner_sub");
+            lblSub.Font = new Font(uiFont, 8.5f, FontStyle.Regular);
             lblSub.ForeColor = TextMuted;
             lblSub.Location = new Point(20, 36);
             lblSub.AutoSize = true;
@@ -3591,8 +3826,8 @@ namespace ACLanLauncher
             cardStatus.BorderStyle = BorderStyle.FixedSingle;
 
             Label lblStatHead = new Label();
-            lblStatHead.Text = "本机 AI 联机环境实时自检（全绿即可直接开服）：";
-            lblStatHead.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Bold);
+            lblStatHead.Text = I18n.T("aiguide.status_head");
+            lblStatHead.Font = new Font(uiFont, 9.2f, FontStyle.Bold);
             lblStatHead.ForeColor = TextPrimary;
             lblStatHead.Location = new Point(12, 8);
             lblStatHead.AutoSize = true;
@@ -3612,41 +3847,41 @@ namespace ACLanLauncher
                 bool srvOk = IsAssettoServerConfigured();
                 lblChk1.ForeColor = srvOk ? AccentGreen : warnColor;
                 lblChk1.Text = srvOk
-                    ? ("✔ [房主必装] 1. AssettoServer 服务端：已就绪 (" + _config.AssettoServerPath + ")")
-                    : "✖ [房主必装] 1. AssettoServer 服务端：未安装（下载 win-x64.zip 后点下方【步骤 1 一键安装】自动搞定）";
+                    ? I18n.F("aiguide.chk1_ok", _config.AssettoServerPath)
+                    : I18n.T("aiguide.chk1_no");
 
                 bool netOk;
                 string netMsg = DetectAspNetCoreRuntimeStatus(out netOk);
                 lblChk2.ForeColor = netOk ? AccentGreen : warnColor;
                 lblChk2.Text = netOk
-                    ? ("✔ [房主必装] 2. 微软 .NET 8 服务端运行库：已就绪 (" + netMsg + ")")
-                    : ("⚠ [房主必装] 2. 微软 .NET 8 服务端运行库：" + netMsg + "（若开服秒退请按【步骤 2】安装）");
+                    ? I18n.F("aiguide.chk2_ok", netMsg)
+                    : I18n.F("aiguide.chk2_no", netMsg);
 
                 bool cspOk = IsCspInstalled();
                 lblChk3.ForeColor = cspOk ? AccentGreen : warnColor;
                 lblChk3.Text = cspOk
-                    ? "✔ [全员必装] 3. CSP 补丁 (dwrite.dll + extension)：本机已安装（提醒：进房好友也必须装 CSP）"
-                    : "✖ [全员必装] 3. CSP 补丁 (Custom Shaders Patch)：本机未安装（下载后点下方【步骤 3 一键安装】）";
+                    ? I18n.T("aiguide.chk3_ok")
+                    : I18n.T("aiguide.chk3_no");
 
                 TrackInfo trk = _cmbHostTrack != null ? (_cmbHostTrack.SelectedItem as TrackInfo) : null;
                 if (trk == null)
                 {
                     lblChk4.ForeColor = TextMuted;
-                    lblChk4.Text = "• [当前赛道] 4. 赛道 AI 路线检测：尚未在联机主持页选择赛道";
+                    lblChk4.Text = I18n.T("aiguide.chk4_none");
                 }
                 else
                 {
                     bool trkAi = HasTrackAiSpline(trk);
                     lblChk4.ForeColor = trkAi ? AccentGreen : warnColor;
                     lblChk4.Text = trkAi
-                        ? ("✔ [当前赛道] 4. 赛道 AI 路线 (fast_lane.ai)：【" + trk.DisplayName + "】支持 AI 车流")
-                        : ("⚠ [当前赛道] 4. 赛道 AI 路线：【" + trk.DisplayName + "】无 AI 路线文件，开服前请换自带/DLC/SRP 等地图");
+                        ? I18n.F("aiguide.chk4_ok", trk.DisplayName)
+                        : I18n.F("aiguide.chk4_no", trk.DisplayName);
                 }
                 UpdateHostAiStatusUi();
             };
 
-            Button btnRefreshStat = CreateStyledButton("刷新检测", BtnNeutral, 650, 5, 88, 24);
-            btnRefreshStat.Font = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Bold);
+            Button btnRefreshStat = CreateStyledButton(I18n.T("aiguide.btn_refresh"), BtnNeutral, 634, 5, 104, 24);
+            btnRefreshStat.Font = new Font(uiFont, 8.2f, FontStyle.Bold);
             btnRefreshStat.Click += new EventHandler(delegate(object s, EventArgs e) { refreshWizardChecks(); });
             cardStatus.Controls.Add(btnRefreshStat);
             dlg.Controls.Add(cardStatus);
@@ -3659,48 +3894,47 @@ namespace ACLanLauncher
             step1.BorderStyle = BorderStyle.FixedSingle;
 
             Label s1Title = new Label();
-            s1Title.Text = "【步骤 1 · 仅房主需要】下载并一键安装 AssettoServer 服务端（进房好友不用装）";
-            s1Title.Font = new Font("Microsoft YaHei UI", 9.3f, FontStyle.Bold);
+            s1Title.Text = I18n.T("aiguide.s1_title");
+            s1Title.Font = new Font(uiFont, 9.3f, FontStyle.Bold);
             s1Title.ForeColor = AccentBlue;
             s1Title.Location = new Point(12, 7);
             s1Title.AutoSize = true;
             step1.Controls.Add(s1Title);
 
             Label s1Desc = new Label();
-            s1Desc.Text = "① 点【1. 打开下载页】，在网页下方 Assets 里下载 assetto-server-win-x64.zip（认准 win-x64，不要下 linux/osx，也别手动放进游戏目录）。\r\n" +
-                          "② 下载完不知道干什么？不用自己解压！直接点【2. 自动扫描下载夹 / 一键导入安装】，自动解压到独立安全目录并绑定好路径！";
-            s1Desc.Font = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Regular);
+            s1Desc.Text = I18n.T("aiguide.s1_desc");
+            s1Desc.Font = new Font(uiFont, 8.2f, FontStyle.Regular);
             s1Desc.ForeColor = TextPrimary;
             s1Desc.Location = new Point(12, 30);
             s1Desc.Size = new Size(728, 38);
             step1.Controls.Add(s1Desc);
 
-            Button btnS1Dl = CreateStyledButton("1. 打开下载页 (下 win-x64.zip) ↗", AccentBlue, 12, 72, 214, 28);
-            btnS1Dl.Font = new Font("Microsoft YaHei UI", 8.4f, FontStyle.Bold);
+            Button btnS1Dl = CreateStyledButton(I18n.T("aiguide.s1_btn_dl"), AccentBlue, 12, 72, 214, 28);
+            btnS1Dl.Font = new Font(uiFont, 8.4f, FontStyle.Bold);
             btnS1Dl.Click += new EventHandler(delegate(object s, EventArgs e) {
                 try { Process.Start(new ProcessStartInfo("https://github.com/compujuckel/AssettoServer/releases/latest") { UseShellExecute = true }); }
                 catch { }
             });
             step1.Controls.Add(btnS1Dl);
 
-            Button btnS1Auto = CreateStyledButton("2. 自动扫描“下载”夹 / 选择压缩包一键安装", AccentGreen, 234, 72, 272, 28);
-            btnS1Auto.Font = new Font("Microsoft YaHei UI", 8.4f, FontStyle.Bold);
+            Button btnS1Auto = CreateStyledButton(I18n.T("aiguide.s1_btn_auto"), AccentGreen, 234, 72, 272, 28);
+            btnS1Auto.Font = new Font(uiFont, 8.4f, FontStyle.Bold);
             btnS1Auto.Click += new EventHandler(delegate(object s, EventArgs e) {
                 PromptSelectOrImportAssettoServer(true);
                 refreshWizardChecks();
             });
             step1.Controls.Add(btnS1Auto);
 
-            Button btnS1Pick = CreateStyledButton("手动选已有 exe", BtnNeutral, 514, 72, 114, 28);
-            btnS1Pick.Font = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Bold);
+            Button btnS1Pick = CreateStyledButton(I18n.T("aiguide.s1_btn_pick"), BtnNeutral, 514, 72, 110, 28);
+            btnS1Pick.Font = new Font(uiFont, 8.2f, FontStyle.Bold);
             btnS1Pick.Click += new EventHandler(delegate(object s, EventArgs e) {
                 PromptSelectOrImportAssettoServer(false);
                 refreshWizardChecks();
             });
             step1.Controls.Add(btnS1Pick);
 
-            Button btnS1Open = CreateStyledButton("打开服务端目录", BtnNeutral, 634, 72, 106, 28);
-            btnS1Open.Font = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Bold);
+            Button btnS1Open = CreateStyledButton(I18n.T("aiguide.s1_btn_open"), BtnNeutral, 630, 72, 110, 28);
+            btnS1Open.Font = new Font(uiFont, 8.2f, FontStyle.Bold);
             btnS1Open.Click += new EventHandler(delegate(object s, EventArgs e) {
                 string dir = IsAssettoServerConfigured() ? Path.GetDirectoryName(_config.AssettoServerPath) : GetDefaultManagedAssettoServerDir();
                 OpenFolderSafe(dir);
@@ -3716,25 +3950,28 @@ namespace ACLanLauncher
             step2.BorderStyle = BorderStyle.FixedSingle;
 
             Label s2Title = new Label();
-            s2Title.Text = "【步骤 2 · 仅房主需要】检查微软 ASP.NET Core Runtime 8.0 运行库（进房好友不用装）";
-            s2Title.Font = new Font("Microsoft YaHei UI", 9.3f, FontStyle.Bold);
+            s2Title.Text = I18n.T("aiguide.s2_title");
+            s2Title.Font = new Font(uiFont, 9.3f, FontStyle.Bold);
             s2Title.ForeColor = AccentBlue;
             s2Title.Location = new Point(12, 7);
             s2Title.AutoSize = true;
             step2.Controls.Add(s2Title);
 
             Label s2Desc = new Label();
-            s2Desc.Text = "AssettoServer 需要微软 .NET 8 运行环境才能启动。如果上方第 2 项显示“未检测到”或开服后秒退，请点右侧按钮打开微软官网，\r\n在【ASP.NET Core Runtime 8.0】下点击下载 Windows【Hosting Bundle】或【x64】安装包，双击装完后点上方“刷新检测”。";
-            s2Desc.Font = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Regular);
+            s2Desc.Text = I18n.T("aiguide.s2_desc");
+            s2Desc.Font = new Font(uiFont, 8.2f, FontStyle.Regular);
             s2Desc.ForeColor = TextPrimary;
             s2Desc.Location = new Point(12, 30);
             s2Desc.Size = new Size(532, 44);
             step2.Controls.Add(s2Desc);
 
-            Button btnS2Dl = CreateStyledButton("打开微软 .NET 8 下载页 ↗", AccentBlue, 552, 34, 188, 34);
-            btnS2Dl.Font = new Font("Microsoft YaHei UI", 8.6f, FontStyle.Bold);
+            Button btnS2Dl = CreateStyledButton(I18n.T("aiguide.s2_btn_dl"), AccentBlue, 552, 34, 188, 34);
+            btnS2Dl.Font = new Font(uiFont, 8.6f, FontStyle.Bold);
             btnS2Dl.Click += new EventHandler(delegate(object s, EventArgs e) {
-                try { Process.Start(new ProcessStartInfo("https://dotnet.microsoft.com/zh-cn/download/dotnet/8.0") { UseShellExecute = true }); }
+                string dotnetUrl = (I18n.CurrentLanguage == "zh-CN")
+                    ? "https://dotnet.microsoft.com/zh-cn/download/dotnet/8.0"
+                    : "https://dotnet.microsoft.com/download/dotnet/8.0";
+                try { Process.Start(new ProcessStartInfo(dotnetUrl) { UseShellExecute = true }); }
                 catch { }
             });
             step2.Controls.Add(btnS2Dl);
@@ -3748,40 +3985,39 @@ namespace ACLanLauncher
             step3.BorderStyle = BorderStyle.FixedSingle;
 
             Label s3Title = new Label();
-            s3Title.Text = "【步骤 3 · 房主 + 所有进房好友必装】安装 CSP 补丁 (Custom Shaders Patch)";
-            s3Title.Font = new Font("Microsoft YaHei UI", 9.3f, FontStyle.Bold);
+            s3Title.Text = I18n.T("aiguide.s3_title");
+            s3Title.Font = new Font(uiFont, 9.3f, FontStyle.Bold);
             s3Title.ForeColor = AccentPurple;
             s3Title.Location = new Point(12, 7);
             s3Title.AutoSize = true;
             step3.Controls.Add(s3Title);
 
             Label s3Desc = new Label();
-            s3Desc.Text = "① 原版客户端无法同步 AI 车流，房主和每位进房好友都必须装 CSP！点【1. 打开 CSP 官网】下载最新包 (lights-patch-v0.2.xx.zip)。\r\n" +
-                          "② 下载完同样不用手动解压找目录！点【2. 自动扫描下载夹 / 一键安装 CSP】，自动把 dwrite.dll 与 extension 装入游戏根目录！";
-            s3Desc.Font = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Regular);
+            s3Desc.Text = I18n.T("aiguide.s3_desc");
+            s3Desc.Font = new Font(uiFont, 8.2f, FontStyle.Regular);
             s3Desc.ForeColor = TextPrimary;
             s3Desc.Location = new Point(12, 30);
             s3Desc.Size = new Size(728, 38);
             step3.Controls.Add(s3Desc);
 
-            Button btnS3Dl = CreateStyledButton("1. 打开 CSP 官网下载补丁 ↗", AccentBlue, 12, 72, 214, 28);
-            btnS3Dl.Font = new Font("Microsoft YaHei UI", 8.4f, FontStyle.Bold);
+            Button btnS3Dl = CreateStyledButton(I18n.T("aiguide.s3_btn_dl"), AccentBlue, 12, 72, 214, 28);
+            btnS3Dl.Font = new Font(uiFont, 8.4f, FontStyle.Bold);
             btnS3Dl.Click += new EventHandler(delegate(object s, EventArgs e) {
                 try { Process.Start(new ProcessStartInfo("https://acstuff.club/patch/") { UseShellExecute = true }); }
                 catch { }
             });
             step3.Controls.Add(btnS3Dl);
 
-            Button btnS3Auto = CreateStyledButton("2. 自动扫描“下载”夹 / 选择 CSP 压缩包一键安装", AccentGreen, 234, 72, 296, 28);
-            btnS3Auto.Font = new Font("Microsoft YaHei UI", 8.4f, FontStyle.Bold);
+            Button btnS3Auto = CreateStyledButton(I18n.T("aiguide.s3_btn_auto"), AccentGreen, 234, 72, 296, 28);
+            btnS3Auto.Font = new Font(uiFont, 8.4f, FontStyle.Bold);
             btnS3Auto.Click += new EventHandler(delegate(object s, EventArgs e) {
                 PromptSelectOrImportCsp(true);
                 refreshWizardChecks();
             });
             step3.Controls.Add(btnS3Auto);
 
-            Button btnS3OpenAc = CreateStyledButton("打开游戏根目录", BtnNeutral, 538, 72, 120, 28);
-            btnS3OpenAc.Font = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Bold);
+            Button btnS3OpenAc = CreateStyledButton(I18n.T("aiguide.s3_btn_open"), BtnNeutral, 538, 72, 120, 28);
+            btnS3OpenAc.Font = new Font(uiFont, 8.2f, FontStyle.Bold);
             btnS3OpenAc.Click += new EventHandler(delegate(object s, EventArgs e) {
                 OpenFolderSafe(_config.AcPath);
             });
@@ -3796,17 +4032,16 @@ namespace ACLanLauncher
             step4.BorderStyle = BorderStyle.FixedSingle;
 
             Label s4Title = new Label();
-            s4Title.Text = "【步骤 4 · 正式开服与好友进房流程】";
-            s4Title.Font = new Font("Microsoft YaHei UI", 9.2f, FontStyle.Bold);
+            s4Title.Text = I18n.T("aiguide.s4_title");
+            s4Title.Font = new Font(uiFont, 9.2f, FontStyle.Bold);
             s4Title.ForeColor = AccentGreen;
             s4Title.Location = new Point(12, 6);
             s4Title.AutoSize = true;
             step4.Controls.Add(s4Title);
 
             Label s4Desc = new Label();
-            s4Desc.Text = "1) 房主点下方【切换到 AI 车流模式】，选一条带 AI 路线的赛道（原版/DLC 赛道或首都高 SRP 含 AI 版）并勾选车辆（同时作为玩家车与 AI 车流）；\r\n" +
-                          "2) 设好 AI 难度与数量 → 点【启动本地联机房】→ 房主点【本机一键加入】；好友装好 CSP 与相同车辆/地图 MOD 后在【加入房间】直接进房即可！";
-            s4Desc.Font = new Font("Microsoft YaHei UI", 8.1f, FontStyle.Regular);
+            s4Desc.Text = I18n.T("aiguide.s4_desc");
+            s4Desc.Font = new Font(uiFont, 8.1f, FontStyle.Regular);
             s4Desc.ForeColor = TextPrimary;
             s4Desc.Location = new Point(12, 28);
             s4Desc.Size = new Size(728, 40);
@@ -3815,14 +4050,14 @@ namespace ACLanLauncher
 
             // Footer
             Label lblFootTip = new Label();
-            lblFootTip.Text = "小贴士：以后下载的任何 MOD / AssettoServer / CSP 压缩包，直接拖入主窗口也能自动识别安装！";
-            lblFootTip.Font = new Font("Microsoft YaHei UI", 8.1f, FontStyle.Regular);
+            lblFootTip.Text = I18n.T("aiguide.foot_tip");
+            lblFootTip.Font = new Font(uiFont, 8.1f, FontStyle.Regular);
             lblFootTip.ForeColor = TextMuted;
-            lblFootTip.Location = new Point(14, 614);
-            lblFootTip.AutoSize = true;
+            lblFootTip.Location = new Point(14, 610);
+            lblFootTip.Size = new Size(462, 30);
             dlg.Controls.Add(lblFootTip);
 
-            Button btnUseAiNow = CreateStyledButton("切换到 AI 车流模式", AccentGreen, 502, 608, 152, 32);
+            Button btnUseAiNow = CreateStyledButton(I18n.T("aiguide.btn_switch_ai"), AccentGreen, 486, 608, 168, 32);
             btnUseAiNow.Click += new EventHandler(delegate(object s, EventArgs e) {
                 if (_cmbServerEngine != null) _cmbServerEngine.SelectedIndex = 1;
                 SwitchPage(2);
@@ -3831,7 +4066,7 @@ namespace ACLanLauncher
             });
             dlg.Controls.Add(btnUseAiNow);
 
-            Button btnClose = CreateStyledButton("关闭", BtnNeutral, 662, 608, 104, 32);
+            Button btnClose = CreateStyledButton(I18n.T("common.close"), BtnNeutral, 662, 608, 104, 32);
             btnClose.DialogResult = DialogResult.Cancel;
             dlg.Controls.Add(btnClose);
             dlg.CancelButton = btnClose;
@@ -3883,10 +4118,10 @@ namespace ACLanLauncher
                 catch { }
 
                 ModInstallItem item = new ModInstallItem();
-                item.Kind = "车辆 MOD";
+                item.Kind = I18n.T("mods.type_car");
                 item.Id = carId;
                 item.Name = string.IsNullOrEmpty(brand) ? carName : (brand + " - " + carName);
-                item.Author = string.IsNullOrEmpty(author) ? "未知作者" : author;
+                item.Author = string.IsNullOrEmpty(author) ? I18n.T("mods.author_unknown") : author;
                 item.SourcePath = carDir;
                 item.TargetRelPath = rel;
                 item.AlreadyExists = Directory.Exists(Path.Combine(_config.AcPath, rel));
@@ -3930,10 +4165,10 @@ namespace ACLanLauncher
                 catch { }
 
                 ModInstallItem item = new ModInstallItem();
-                item.Kind = "赛道 MOD";
+                item.Kind = I18n.T("mods.type_track");
                 item.Id = trackId;
                 item.Name = trackName;
-                item.Author = string.IsNullOrEmpty(author) ? "未知作者" : author;
+                item.Author = string.IsNullOrEmpty(author) ? I18n.T("mods.author_unknown") : author;
                 item.SourcePath = trackDir;
                 item.TargetRelPath = rel;
                 item.AlreadyExists = Directory.Exists(Path.Combine(_config.AcPath, rel));
@@ -3949,10 +4184,10 @@ namespace ACLanLauncher
                     if (seenTargets.Contains(rel)) continue;
                     seenTargets.Add(rel);
                     ModInstallItem item = new ModInstallItem();
-                    item.Kind = "车辆补丁/涂装";
+                    item.Kind = I18n.T("mods.type_car_patch");
                     item.Id = carId;
                     item.Name = carId;
-                    item.Author = "补丁包";
+                    item.Author = I18n.T("mods.author_patch");
                     item.SourcePath = sub;
                     item.TargetRelPath = rel;
                     item.AlreadyExists = Directory.Exists(Path.Combine(_config.AcPath, rel));
@@ -3969,10 +4204,10 @@ namespace ACLanLauncher
                     if (seenTargets.Contains(rel)) continue;
                     seenTargets.Add(rel);
                     ModInstallItem item = new ModInstallItem();
-                    item.Kind = "赛道补丁";
+                    item.Kind = I18n.T("mods.type_track_patch");
                     item.Id = trackId;
                     item.Name = trackId;
-                    item.Author = "补丁包";
+                    item.Author = I18n.T("mods.author_patch");
                     item.SourcePath = sub;
                     item.TargetRelPath = rel;
                     item.AlreadyExists = Directory.Exists(Path.Combine(_config.AcPath, rel));
@@ -3985,10 +4220,11 @@ namespace ACLanLauncher
 
         private bool ShowModInstallConfirmDialog(string archiveName, List<ModInstallItem> items)
         {
+            string uiFont = I18n.GetUiFontName();
             Form dlg = new Form();
             dlg.AutoScaleMode = AutoScaleMode.None;
             dlg.AutoScroll = true;
-            dlg.Text = "检测到 MOD 压缩包 - 确认安装";
+            dlg.Text = I18n.T("moddlg.title");
             dlg.ClientSize = new Size(624, 405);
             dlg.StartPosition = FormStartPosition.CenterParent;
             dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -3996,19 +4232,19 @@ namespace ACLanLauncher
             dlg.MinimizeBox = false;
             dlg.BackColor = BgDark;
             dlg.ForeColor = TextPrimary;
-            dlg.Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
+            dlg.Font = new Font(uiFont, 9.5f, FontStyle.Regular);
 
             Label lblHead = new Label();
-            lblHead.Text = "是否安装压缩包：" + archiveName + " ？";
-            lblHead.Font = new Font("Microsoft YaHei UI", 11.5f, FontStyle.Bold);
+            lblHead.Text = I18n.F("moddlg.head", archiveName);
+            lblHead.Font = new Font(uiFont, 11.5f, FontStyle.Bold);
             lblHead.ForeColor = TextPrimary;
             lblHead.Location = new Point(20, 18);
             lblHead.AutoSize = true;
             dlg.Controls.Add(lblHead);
 
             Label lblTarget = new Label();
-            lblTarget.Text = "安装目录：" + _config.AcPath;
-            lblTarget.Font = new Font("Microsoft YaHei UI", 8.8f, FontStyle.Regular);
+            lblTarget.Text = I18n.F("moddlg.target", _config.AcPath);
+            lblTarget.Font = new Font(uiFont, 8.8f, FontStyle.Regular);
             lblTarget.ForeColor = TextMuted;
             lblTarget.Location = new Point(22, 48);
             lblTarget.AutoSize = true;
@@ -4022,11 +4258,11 @@ namespace ACLanLauncher
             lv.BackColor = BgInput;
             lv.ForeColor = TextPrimary;
             lv.BorderStyle = BorderStyle.FixedSingle;
-            lv.Columns.Add("类型", 90);
-            lv.Columns.Add("名称", 190);
-            lv.Columns.Add("文件夹 ID", 120);
-            lv.Columns.Add("作者", 90);
-            lv.Columns.Add("状态", 80);
+            lv.Columns.Add(I18n.T("moddlg.col_type"), 90);
+            lv.Columns.Add(I18n.T("moddlg.col_name"), 190);
+            lv.Columns.Add(I18n.T("moddlg.col_id"), 120);
+            lv.Columns.Add(I18n.T("moddlg.col_author"), 90);
+            lv.Columns.Add(I18n.T("moddlg.col_status"), 80);
 
             foreach (ModInstallItem it in items)
             {
@@ -4034,16 +4270,16 @@ namespace ACLanLauncher
                 lvi.SubItems.Add(it.Name);
                 lvi.SubItems.Add(it.Id);
                 lvi.SubItems.Add(it.Author);
-                lvi.SubItems.Add(it.AlreadyExists ? "覆盖更新" : "全新安装");
+                lvi.SubItems.Add(it.AlreadyExists ? I18n.T("moddlg.status_overwrite") : I18n.T("moddlg.status_new"));
                 lv.Items.Add(lvi);
             }
             dlg.Controls.Add(lv);
 
-            Button btnOk = CreateStyledButton("确认安装 MOD", AccentGreen, 344, 348, 136, 40);
+            Button btnOk = CreateStyledButton(I18n.T("moddlg.btn_ok"), AccentGreen, 344, 348, 136, 40);
             btnOk.DialogResult = DialogResult.OK;
             dlg.Controls.Add(btnOk);
 
-            Button btnCancel = CreateStyledButton("取消", Color.FromArgb(55, 65, 81), 492, 348, 112, 40);
+            Button btnCancel = CreateStyledButton(I18n.T("common.cancel"), Color.FromArgb(55, 65, 81), 492, 348, 112, 40);
             btnCancel.DialogResult = DialogResult.Cancel;
             dlg.Controls.Add(btnCancel);
 
@@ -4072,6 +4308,28 @@ namespace ACLanLauncher
         // ============================================================
         // Content Scanning & Refreshing
         // ============================================================
+        private void RefreshHomeStatsLabel()
+        {
+            if (_lblHomeStats == null) return;
+            int baseCars = _cars.Count(delegate(CarInfo c) { return c.Origin == ContentOrigin.BaseGame; });
+            int dlcCars = _cars.Count(delegate(CarInfo c) { return c.Origin == ContentOrigin.OfficialDlc; });
+            int modCars = _cars.Count(delegate(CarInfo c) { return c.Origin == ContentOrigin.UserMod; });
+            int baseTracks = _tracks.Count(delegate(TrackInfo t) { return t.Origin == ContentOrigin.BaseGame; });
+            int dlcTracks = _tracks.Count(delegate(TrackInfo t) { return t.Origin == ContentOrigin.OfficialDlc; });
+            int modTracks = _tracks.Count(delegate(TrackInfo t) { return t.Origin == ContentOrigin.UserMod; });
+
+            string serverExe = string.IsNullOrEmpty(_config.AcPath) ? "" : Path.Combine(_config.AcPath, @"server\acServer.exe");
+            bool hasServer = !string.IsNullOrEmpty(serverExe) && File.Exists(serverExe);
+
+            _lblHomeStats.Text = I18n.F(
+                "home.stats_text",
+                string.IsNullOrEmpty(_config.AcPath) ? I18n.T("common.not_configured") : _config.AcPath,
+                hasServer ? I18n.T("common.available") : I18n.T("common.not_found"),
+                _cars.Count, baseCars, dlcCars, modCars,
+                _tracks.Count, baseTracks, dlcTracks, modTracks
+            );
+        }
+
         private void ScanContentAndRefreshUi()
         {
             _cars.Clear();
@@ -4080,14 +4338,14 @@ namespace ACLanLauncher
             bool valid = !string.IsNullOrEmpty(_config.AcPath) && File.Exists(Path.Combine(_config.AcPath, "acs.exe"));
             if (valid)
             {
-                _lblStatusBadge.Text = "● 已检测到神力科莎 (Steam)";
+                _lblStatusBadge.Text = I18n.T("status.detected");
                 _lblStatusBadge.ForeColor = AccentGreen;
                 ScanCars();
                 ScanTracks();
             }
             else
             {
-                _lblStatusBadge.Text = "● 未检测到游戏目录，请在“启动器设置”中指定";
+                _lblStatusBadge.Text = I18n.T("status.not_found");
                 _lblStatusBadge.ForeColor = AccentRed;
             }
 
@@ -4103,24 +4361,7 @@ namespace ACLanLauncher
             foreach (CarInfo c in _cars) _cmbJoinCar.Items.Add(c);
             if (_cmbJoinCar.Items.Count > 0) _cmbJoinCar.SelectedIndex = 0;
 
-            int baseCars = _cars.Count(delegate(CarInfo c) { return c.Origin == ContentOrigin.BaseGame; });
-            int dlcCars = _cars.Count(delegate(CarInfo c) { return c.Origin == ContentOrigin.OfficialDlc; });
-            int modCars = _cars.Count(delegate(CarInfo c) { return c.Origin == ContentOrigin.UserMod; });
-            int baseTracks = _tracks.Count(delegate(TrackInfo t) { return t.Origin == ContentOrigin.BaseGame; });
-            int dlcTracks = _tracks.Count(delegate(TrackInfo t) { return t.Origin == ContentOrigin.OfficialDlc; });
-            int modTracks = _tracks.Count(delegate(TrackInfo t) { return t.Origin == ContentOrigin.UserMod; });
-
-            string serverExe = string.IsNullOrEmpty(_config.AcPath) ? "" : Path.Combine(_config.AcPath, @"server\acServer.exe");
-            bool hasServer = !string.IsNullOrEmpty(serverExe) && File.Exists(serverExe);
-
-            _lblHomeStats.Text = string.Format(
-                "游戏路径：{0}    |    联机服务端 (acServer.exe)：{1}\r\n" +
-                "车辆库：共 {2} 辆（自带 {3} / 官方DLC {4} / 用户MOD {5}）    |    赛道库：共 {6} 条布局（自带 {7} / 官方DLC {8} / 用户MOD {9}）",
-                string.IsNullOrEmpty(_config.AcPath) ? "未配置" : _config.AcPath,
-                hasServer ? "可用" : "未找到",
-                _cars.Count, baseCars, dlcCars, modCars,
-                _tracks.Count, baseTracks, dlcTracks, modTracks
-            );
+            RefreshHomeStatsLabel();
             UpdateHostModWarning();
             RefreshDiagnostics();
         }
@@ -4129,6 +4370,7 @@ namespace ACLanLauncher
         {
             List<string> mods = new List<string>();
             List<string> dlcs = new List<string>();
+            string trackPref = I18n.T("room.tag_track_prefix");
 
             if (!string.IsNullOrEmpty(trackId))
             {
@@ -4137,8 +4379,8 @@ namespace ACLanLauncher
                 });
                 ContentOrigin tOrigin = localTrack != null ? localTrack.Origin : ContentClassifier.ClassifyTrack(trackId, "");
                 string tName = localTrack != null ? localTrack.DisplayName : trackId;
-                if (tOrigin == ContentOrigin.UserMod) mods.Add("赛道:" + tName);
-                else if (tOrigin == ContentOrigin.OfficialDlc) dlcs.Add("赛道:" + tName);
+                if (tOrigin == ContentOrigin.UserMod) mods.Add(trackPref + tName);
+                else if (tOrigin == ContentOrigin.OfficialDlc) dlcs.Add(trackPref + tName);
             }
 
             if (carIds != null)
@@ -4160,7 +4402,7 @@ namespace ACLanLauncher
             List<string> parts = new List<string>();
             if (mods.Count > 0) parts.Add("MOD: " + string.Join(", ", mods.ToArray()));
             if (dlcs.Count > 0) parts.Add("DLC: " + string.Join(", ", dlcs.ToArray()));
-            if (parts.Count == 0) return "仅游戏自带 (无额外DLC/MOD)";
+            if (parts.Count == 0) return I18n.T("room.base_only");
             return string.Join(" | ", parts.ToArray());
         }
 
@@ -4343,7 +4585,7 @@ namespace ACLanLauncher
         private void OnLaunchSteamClick(object sender, EventArgs e)
         {
             try { Process.Start(new ProcessStartInfo("steam://rungameid/244210") { UseShellExecute = true }); }
-            catch (Exception ex) { MessageBox.Show("无法调用 Steam 启动：\r\n" + ex.Message, "启动失败", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception ex) { MessageBox.Show(I18n.F("msg.steam_call_err", ex.Message), I18n.T("msg.launch_fail_title"), MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }
 
         private void OnLaunchOriginalClick(object sender, EventArgs e)
@@ -4351,7 +4593,7 @@ namespace ACLanLauncher
             string exe = Path.Combine(_config.AcPath, "AssettoCorsa.exe");
             if (!File.Exists(exe))
             {
-                MessageBox.Show("未找到 AssettoCorsa.exe，请在“启动器设置”中检查游戏目录。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("msg.no_orig_exe"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = _config.AcPath, UseShellExecute = true });
@@ -4534,7 +4776,7 @@ namespace ACLanLauncher
         {
             if (string.IsNullOrEmpty(_config.AcPath) || !File.Exists(Path.Combine(_config.AcPath, "acs.exe")))
             {
-                MessageBox.Show("未找到 acs.exe，请先在“启动器设置”中设置正确的神力科莎安装目录。", "未找到游戏", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("msg.need_acs_msg"), I18n.T("msg.need_acs_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
             return true;
@@ -4571,8 +4813,8 @@ namespace ACLanLauncher
                 if (Process.GetProcessesByName("steam").Length == 0)
                 {
                     DialogResult st = MessageBox.Show(
-                        "检测到 Steam 客户端当前未在运行！\r\n神力科莎需要保持 Steam 登录运行才能直接进入比赛/联机房。\r\n\r\n点击【是】仍尝试直接启动游戏；点击【否】先去打开 Steam。",
-                        "Steam 未运行提醒", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                        I18n.T("msg.steam_not_running_msg"),
+                        I18n.T("msg.steam_not_running_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                     if (st != DialogResult.Yes) return;
                 }
 
@@ -4597,7 +4839,7 @@ namespace ACLanLauncher
             }
             catch (Exception ex)
             {
-                MessageBox.Show("启动 acs.exe 失败：\r\n" + ex.Message, "启动失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(I18n.F("msg.acs_launch_err", ex.Message), I18n.T("msg.launch_fail_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -4637,37 +4879,42 @@ namespace ACLanLauncher
             }
             catch (Exception ex)
             {
-                MessageBox.Show("关闭游戏时出错：\r\n" + ex.Message, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.F("msg.close_game_err", ex.Message), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             UpdateGameRunningUi();
         }
 
         private void OnGameWatchTimerTick(object sender, EventArgs e)
         {
-            UpdateGameRunningUi();
+            UpdateGameRunningUi(false);
         }
 
         private void UpdateGameRunningUi()
         {
+            UpdateGameRunningUi(false);
+        }
+
+        private void UpdateGameRunningUi(bool force)
+        {
             bool running = IsGameProcessRunning();
-            if (running == _isGameRunning && _btnStartSp != null && _btnStartSp.Tag != null) return;
+            if (!force && running == _isGameRunning && _btnStartSp != null && _btnStartSp.Tag != null) return;
             _isGameRunning = running;
 
             Color activeColor = Color.FromArgb(217, 119, 6);
             if (_btnStartSp != null)
             {
                 _btnStartSp.Tag = "init";
-                _btnStartSp.Text = running ? "游戏已启动（点击关闭游戏）" : "开始本地单人游戏 (acs.exe)";
+                _btnStartSp.Text = running ? I18n.T("btn.game_running_close") : I18n.T("home.btn_start");
                 _btnStartSp.BackColor = running ? activeColor : AccentRed;
             }
             if (_btnJoinServer != null)
             {
-                _btnJoinServer.Text = running ? "游戏已启动（点击关闭游戏）" : "立即直连加入比赛 (acs.exe)";
+                _btnJoinServer.Text = running ? I18n.T("btn.game_running_close") : I18n.T("join.btn_join");
                 _btnJoinServer.BackColor = running ? activeColor : AccentRed;
             }
             if (_btnJoinOwnServer != null)
             {
-                _btnJoinOwnServer.Text = running ? "游戏已启动（点击关闭）" : "本机一键加入";
+                _btnJoinOwnServer.Text = running ? I18n.T("btn.game_running_short") : I18n.T("host.btn_join_own");
                 _btnJoinOwnServer.BackColor = running ? activeColor : AccentBlue;
             }
         }
@@ -4687,10 +4934,8 @@ namespace ACLanLauncher
                 if (string.IsNullOrEmpty(serverExe) || !File.Exists(serverExe))
                 {
                     DialogResult guideRes = MessageBox.Show(
-                        "你选择了【AssettoServer (AI 车流模式)】，但尚未绑定 AssettoServer.exe！\r\n\r\n" +
-                        "如果你已经下载了压缩包但不知道怎么装（或还没下载），请点击【是】打开《联机 AI 人机保姆级安装与一键导入向导》！\r\n" +
-                        "（点击【否】可直接手动浏览已有的 AssettoServer.exe）",
-                        "尚未完成 AI 服务端部署", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+                        I18n.T("host.need_as_msg"),
+                        I18n.T("host.need_as_title"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
                     if (guideRes == DialogResult.Cancel) return;
                     if (guideRes == DialogResult.Yes)
                     {
@@ -4713,7 +4958,7 @@ namespace ACLanLauncher
                 serverExe = Path.Combine(serverDir, "acServer.exe");
                 if (!File.Exists(serverExe))
                 {
-                    MessageBox.Show("未找到 server\\acServer.exe，请在 Steam 中验证游戏完整性。", "缺少服务端", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(I18n.T("host.no_acserver_msg"), I18n.T("host.no_acserver_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
             }
@@ -4721,24 +4966,22 @@ namespace ACLanLauncher
             TrackInfo track = _cmbHostTrack.SelectedItem as TrackInfo;
             if (track == null)
             {
-                MessageBox.Show("请选择一条赛道。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("host.select_track"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             if (useAssettoServer && !HasTrackAiSpline(track))
             {
                 DialogResult noAiRes = MessageBox.Show(
-                    string.Format("当前所选赛道【{0}】不包含 AI 行驶路线文件 (ai\\fast_lane.ai)！\r\n\r\n" +
-                    "AssettoServer 开启 AI 人机车流时，赛道必须带有 AI 路线（所有游戏自带/官方 DLC 赛道，以及首都高 SRP 含 AI 版均自带该文件），否则服务端可能直接报错停止或刷不出 AI。\r\n\r\n" +
-                    "建议点【否】返回更换赛道；是否仍要强行尝试启动？", track.DisplayName),
-                    "当前赛道缺少 AI 路线", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                    I18n.F("host.no_spline_msg", track.DisplayName),
+                    I18n.T("host.no_spline_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (noAiRes != DialogResult.Yes) return;
             }
 
             List<CarInfo> selectedCars = _cars.Where(delegate(CarInfo c) { return _selectedHostCarIds.Contains(c.Id); }).ToList();
             if (selectedCars.Count == 0)
             {
-                MessageBox.Show("请至少勾选 1 辆允许进入房间的车辆。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("host.select_car"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -4749,13 +4992,13 @@ namespace ACLanLauncher
             string pwd = _chkHostUsePassword.Checked ? _txtHostPassword.Text.Trim() : "";
             if (_chkHostUsePassword.Checked && string.IsNullOrEmpty(pwd))
             {
-                MessageBox.Show("你已勾选“设置服务器密码”，请输入密码或取消勾选。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("host.enter_pwd"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             string weather = _cmbHostWeather.SelectedItem != null ? _cmbHostWeather.SelectedItem.ToString() : "3_clear";
             int sunAngle = GetSunAngleFromIndex(_cmbHostTime.SelectedIndex);
             string baseTags = BuildRoomContentTags(track.Id, selectedCars.Select(delegate(CarInfo c) { return c.Id; }).ToArray());
-            string contentTags = useAssettoServer ? ("[AI车流·需CSP] " + baseTags) : baseTags;
+            string contentTags = useAssettoServer ? (I18n.T("room.tag_ai_prefix") + baseTags) : baseTags;
 
             if (_config.ConfirmBeforeHost)
             {
@@ -4923,9 +5166,9 @@ namespace ACLanLauncher
                 int cleaned = CleanupResidualServerProcesses();
                 if (cleaned > 0)
                 {
-                    AppendServerLog(string.Format("[系统] 已自动清理 {0} 个后台残留的旧服务端进程，释放联机端口。", cleaned));
+                    AppendServerLog(I18n.F("host.log_cleaned_procs", cleaned));
                 }
-                AppendServerLog(string.Format("[系统] 正在启动本地联机房：{0} (端口 {1}/{2})", roomName, port, httpPort));
+                AppendServerLog(I18n.F("host.log_starting", roomName, port, httpPort));
 
                 ProcessStartInfo psi = new ProcessStartInfo(serverExe);
                 psi.WorkingDirectory = serverDir;
@@ -4959,7 +5202,7 @@ namespace ACLanLauncher
                             _btnStartServer.Enabled = true;
                             _btnStopServer.Enabled = false;
                             _btnJoinOwnServer.Enabled = false;
-                            AppendServerLog("[系统] 联机服务器已停止。");
+                            AppendServerLog(I18n.T("host.log_stopped"));
                         }));
                     }
                 });
@@ -4985,12 +5228,12 @@ namespace ACLanLauncher
                 _btnStartServer.Enabled = false;
                 _btnStopServer.Enabled = true;
                 _btnJoinOwnServer.Enabled = true;
-                AppendServerLog("[系统] 局域网广播已开启，本机 IP: " + _currentHostRoom.HostIp);
-                AppendServerLog("[系统] 房间内容标注: " + contentTags);
+                AppendServerLog(I18n.F("host.log_beacon_on", _currentHostRoom.HostIp));
+                AppendServerLog(I18n.F("host.log_tags", contentTags));
             }
             catch (Exception ex)
             {
-                MessageBox.Show("启动联机服务器失败：\r\n" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(I18n.F("host.start_err_msg", ex.Message), I18n.T("common.error"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -4999,10 +5242,11 @@ namespace ACLanLauncher
             int maxClients, int port, int httpPort, bool hasPassword,
             string weatherText, string contentTags)
         {
+            string uiFont = I18n.GetUiFontName();
             Form dlg = new Form();
             dlg.AutoScaleMode = AutoScaleMode.None;
             dlg.AutoScroll = true;
-            dlg.Text = "确认开启本地联机服务器";
+            dlg.Text = I18n.T("srvdlg.title");
             dlg.ClientSize = new Size(584, 444);
             dlg.StartPosition = FormStartPosition.CenterParent;
             dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -5010,11 +5254,11 @@ namespace ACLanLauncher
             dlg.MinimizeBox = false;
             dlg.BackColor = BgDark;
             dlg.ForeColor = TextPrimary;
-            dlg.Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
+            dlg.Font = new Font(uiFont, 9.5f, FontStyle.Regular);
 
             Label lblHead = new Label();
-            lblHead.Text = "确认开启本地局域网服务器吗？";
-            lblHead.Font = new Font("Microsoft YaHei UI", 12f, FontStyle.Bold);
+            lblHead.Text = I18n.T("srvdlg.head");
+            lblHead.Font = new Font(uiFont, 12f, FontStyle.Bold);
             lblHead.ForeColor = TextPrimary;
             lblHead.Location = new Point(20, 16);
             lblHead.AutoSize = true;
@@ -5022,42 +5266,45 @@ namespace ACLanLauncher
 
             bool aiMode = (_cmbServerEngine != null && _cmbServerEngine.SelectedIndex == 1);
             Label lblSub = new Label();
-            lblSub.Text = aiMode
-                ? "开启后将启动 AssettoServer (AI 车流模式) 并向局域网广播房间信息："
-                : "开启后将启动官方 acServer.exe 并向局域网广播房间信息：";
-            lblSub.Font = new Font("Microsoft YaHei UI", 8.8f, FontStyle.Regular);
+            lblSub.Text = aiMode ? I18n.T("srvdlg.sub_ai") : I18n.T("srvdlg.sub_ac");
+            lblSub.Font = new Font(uiFont, 8.8f, FontStyle.Regular);
             lblSub.ForeColor = TextMuted;
             lblSub.Location = new Point(22, 46);
             lblSub.AutoSize = true;
             dlg.Controls.Add(lblSub);
 
             StringBuilder info = new StringBuilder();
-            info.AppendLine("房间名称：" + roomName);
-            info.AppendLine("本机 IP ：" + GetPrimaryLocalIp());
-            info.AppendLine(string.Format("赛道    ：[{0}] {1}", ContentClassifier.GetOriginLabel(track.Origin), track.DisplayName));
-            info.AppendLine(string.Format("人数/密码：最多 {0} 名真人{1} | {2}", maxClients,
-                aiMode ? (" + " + (int)_numHostAiCount.Value + " 辆 AI 车流") : "",
-                hasPassword ? "已设密码" : "无密码"));
-            info.AppendLine(string.Format("端口    ：UDP/TCP {0} | HTTP {1}", port, httpPort));
+            info.AppendLine(I18n.F("srvdlg.line_room", roomName));
+            info.AppendLine(I18n.F("srvdlg.line_ip", GetPrimaryLocalIp()));
+            info.AppendLine(I18n.F("srvdlg.line_track", ContentClassifier.GetOriginLabel(track.Origin), track.DisplayName));
+            info.AppendLine(I18n.F("srvdlg.line_players", maxClients,
+                aiMode ? I18n.F("srvdlg.line_players_ai", (int)_numHostAiCount.Value) : "",
+                hasPassword ? I18n.T("srvdlg.pwd_yes") : I18n.T("srvdlg.pwd_no")));
+            info.AppendLine(I18n.F("srvdlg.line_ports", port, httpPort));
             if (aiMode)
             {
-                info.AppendLine("赛程模式：AI 无限自由练习巡航 (AssettoServer AI 专用模式)");
+                info.AppendLine(I18n.T("srvdlg.line_mode_ai"));
             }
             else
             {
-                info.AppendLine(string.Format("赛程模式：{0} (练习{1}分 / 排位{2}分 / 正赛{3}圈)",
+                info.AppendLine(I18n.F("srvdlg.line_mode_ac",
                     _cmbHostMode.SelectedItem.ToString(), (int)_numHostPracticeMin.Value, (int)_numHostQualifyMin.Value, (int)_numHostRaceLaps.Value));
             }
-            info.AppendLine(string.Format("物理规则：胎耗 {0}% | 油耗 {1}% | 车损 {2}% | 出界限 {3} 胎 | 天气 {4}",
+            info.AppendLine(I18n.F("srvdlg.line_rules",
                 (int)_numHostTyreWear.Value, (int)_numHostFuelRate.Value, (int)_numHostDamage.Value, (int)_numHostTyresOut.Value, weatherText));
-            info.AppendLine(string.Format("电子辅助：ABS({0}) / TC({1}) / 稳定({2}) / 自动离合({3}) / 自动换挡({4}) / 暖胎毯({5})",
+            string strOn = I18n.T("common.on");
+            string strOff = I18n.T("common.off");
+            info.AppendLine(I18n.F("srvdlg.line_assists",
                 _cmbHostAbs.SelectedItem.ToString(), _cmbHostTc.SelectedItem.ToString(),
-                _chkHostStability.Checked ? "开" : "关", _chkHostAutoClutch.Checked ? "开" : "关",
-                _chkHostAutoShifter.Checked ? "开" : "关", _chkHostBlankets.Checked ? "开" : "关"));
-            info.AppendLine("服务端  ：" + (aiMode ? string.Format("AssettoServer AI 车流模式（{0}，{1} 辆 AI，需全员安装 CSP）", _cmbHostAiDifficulty.SelectedItem.ToString(), (int)_numHostAiCount.Value) : "官方 acServer.exe（纯真人联机）"));
-            info.AppendLine("所需内容：" + contentTags);
+                _chkHostStability.Checked ? strOn : strOff, _chkHostAutoClutch.Checked ? strOn : strOff,
+                _chkHostAutoShifter.Checked ? strOn : strOff, _chkHostBlankets.Checked ? strOn : strOff));
+            string engDesc = aiMode
+                ? I18n.F("srvdlg.engine_ai", _cmbHostAiDifficulty.SelectedItem.ToString(), (int)_numHostAiCount.Value)
+                : I18n.T("srvdlg.engine_ac");
+            info.AppendLine(I18n.F("srvdlg.line_engine", engDesc));
+            info.AppendLine(I18n.F("srvdlg.line_content", contentTags));
             info.AppendLine();
-            info.AppendLine("允许出战车辆（共 " + selectedCars.Count + " 辆）：");
+            info.AppendLine(I18n.F("srvdlg.cars_header", selectedCars.Count));
             foreach (CarInfo c in selectedCars)
             {
                 info.AppendLine(string.Format("  - [{0}] {1} ({2})", ContentClassifier.GetOriginLabel(c.Origin), c.DisplayName, c.Id));
@@ -5072,17 +5319,17 @@ namespace ACLanLauncher
             txtSummary.BackColor = BgInput;
             txtSummary.ForeColor = TextPrimary;
             txtSummary.BorderStyle = BorderStyle.FixedSingle;
-            txtSummary.Font = new Font("Microsoft YaHei UI", 9f, FontStyle.Regular);
+            txtSummary.Font = new Font(uiFont, 9f, FontStyle.Regular);
             txtSummary.Text = info.ToString();
             txtSummary.SelectionStart = 0;
             txtSummary.SelectionLength = 0;
             dlg.Controls.Add(txtSummary);
 
-            Button btnOk = CreateStyledButton("确认开启服务器", AccentGreen, 300, 386, 144, 40);
+            Button btnOk = CreateStyledButton(I18n.T("srvdlg.btn_ok"), AccentGreen, 286, 386, 158, 40);
             btnOk.DialogResult = DialogResult.OK;
             dlg.Controls.Add(btnOk);
 
-            Button btnCancel = CreateStyledButton("取消", Color.FromArgb(55, 65, 81), 454, 386, 110, 40);
+            Button btnCancel = CreateStyledButton(I18n.T("common.cancel"), Color.FromArgb(55, 65, 81), 454, 386, 110, 40);
             btnCancel.DialogResult = DialogResult.Cancel;
             dlg.Controls.Add(btnCancel);
 
@@ -5319,12 +5566,8 @@ namespace ACLanLauncher
         {
             if (IsCspInstalled()) return true;
             DialogResult res = MessageBox.Show(
-                "当前要进入的房间开启了【AssettoServer AI 人机车流模式】，但检测到本机尚未安装 CSP 补丁 (dwrite.dll)！\r\n\r\n" +
-                "未安装 CSP 直接启动原版游戏会导致无法进房、秒退或看不见路上的 AI 车流。\r\n\r\n" +
-                "点击【是】立即打开《AI / CSP 一键安装向导》（推荐）；\r\n" +
-                "点击【否】仍尝试强行启动进房；\r\n" +
-                "点击【取消】返回。",
-                "缺少联机 AI 必备的 CSP 补丁", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+                I18n.T("ai.join_need_csp_msg"),
+                I18n.T("ai.join_need_csp_title"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
             if (res == DialogResult.Cancel) return false;
             if (res == DialogResult.Yes)
             {
@@ -5370,17 +5613,17 @@ namespace ACLanLauncher
                 line.IndexOf("Microsoft.AspNetCore.App", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 line.IndexOf("hostfxr", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                AppendServerLog("[排障提示] 检测到本机缺少微软 ASP.NET Core Runtime 8.0 运行库！请点击上方【AI 人机安装教程 / 一键导入】按【步骤 2】下载安装。");
+                AppendServerLog(I18n.T("host.log_hint_dotnet"));
             }
             else if (line.IndexOf("fast_lane", StringComparison.OrdinalIgnoreCase) >= 0 &&
                      (line.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("missing", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("No AI", StringComparison.OrdinalIgnoreCase) >= 0))
             {
-                AppendServerLog("[排障提示] 当前赛道缺少 AI 行驶路线 (ai\\fast_lane.ai)，请更换原版/DLC 赛道或首都高 SRP 含 AI 版地图！");
+                AppendServerLog(I18n.T("host.log_hint_spline"));
             }
             else if (line.IndexOf("bind 10048", StringComparison.OrdinalIgnoreCase) >= 0 ||
                      line.IndexOf("Only one usage of each socket address", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                AppendServerLog("[排障提示] 端口被其他程序占用 (10048)，可尝试重新点击启动或在左侧更改 UDP/TCP 与 HTTP 端口号。");
+                AppendServerLog(I18n.T("host.log_hint_port"));
             }
         }
 
@@ -5540,11 +5783,11 @@ namespace ACLanLauncher
             if (_btnRefreshRooms != null)
             {
                 _btnRefreshRooms.Enabled = false;
-                _btnRefreshRooms.Text = "正在搜索...";
+                _btnRefreshRooms.Text = I18n.T("join.btn_refreshing");
             }
             if (_lblJoinRoomDetail != null)
             {
-                _lblJoinRoomDetail.Text = "正在向局域网发送房间搜索请求，请稍候...";
+                _lblJoinRoomDetail.Text = I18n.T("join.searching_detail");
             }
 
             // Actively broadcast discovery query so running hosts respond immediately
@@ -5567,7 +5810,7 @@ namespace ACLanLauncher
                 if (_btnRefreshRooms != null)
                 {
                     _btnRefreshRooms.Enabled = true;
-                    _btnRefreshRooms.Text = "刷新房间列表";
+                    _btnRefreshRooms.Text = I18n.T("join.btn_refresh");
                 }
                 int count;
                 lock (_discoveredRooms) { count = _discoveredRooms.Count; }
@@ -5575,8 +5818,8 @@ namespace ACLanLauncher
                 if (_lblJoinRoomDetail != null && _lvRooms != null && _lvRooms.SelectedItems.Count == 0)
                 {
                     _lblJoinRoomDetail.Text = count > 0
-                        ? string.Format("刷新完成！共发现 {0} 个局域网房间，点击上方列表中的房间即可选中并一键加入。", count)
-                        : "刷新完成：暂未自动发现局域网房间（如房主已开服，请确认同网段/放行防火墙，或在下方输入房主 IP 点“探测房间信息”）。";
+                        ? I18n.F("join.refresh_found", count)
+                        : I18n.T("join.refresh_none");
                 }
             });
             finishTimer.Start();
@@ -5630,7 +5873,10 @@ namespace ACLanLauncher
                                 ? parts[9]
                                 : BuildRoomContentTags(room.Track, room.Cars.Split(';'));
                             room.IsAiServer = (parts.Length >= 11 && parts[10] == "1") ||
-                                              (room.ContentTags != null && room.ContentTags.IndexOf("AI车流", StringComparison.OrdinalIgnoreCase) >= 0);
+                                              (room.ContentTags != null && (
+                                                  room.ContentTags.IndexOf("AI车流", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                  room.ContentTags.IndexOf("AI Traffic", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                                  room.ContentTags.IndexOf("[AI", StringComparison.OrdinalIgnoreCase) >= 0));
                             room.LastSeen = DateTime.Now;
 
                             string key = room.HostIp + ":" + room.Port;
@@ -5683,7 +5929,7 @@ namespace ACLanLauncher
                     item.SubItems.Add(trackDisplay);
                     item.SubItems.Add(contentTags);
                     item.SubItems.Add(r.Cars);
-                    item.SubItems.Add(r.HasPassword ? "有" : "无");
+                    item.SubItems.Add(r.HasPassword ? I18n.T("common.yes") : I18n.T("common.no"));
                     item.Tag = kv.Key;
                     if (selectedKey == kv.Key) item.Selected = true;
                     _lvRooms.Items.Add(item);
@@ -5715,7 +5961,7 @@ namespace ACLanLauncher
                 ? room.ContentTags
                 : BuildRoomContentTags(room.Track, room.Cars.Split(';'));
 
-            _lblJoinRoomDetail.Text = string.Format("已选中房间：{0} | 赛道：{1} | 最大人数：{2}\r\n所需内容：{3}",
+            _lblJoinRoomDetail.Text = I18n.F("join.selected_fmt",
                 room.Name, room.Track, room.MaxClients, contentTags);
         }
 
@@ -5725,7 +5971,7 @@ namespace ACLanLauncher
             int httpPort = (int)_numJoinHttpPort.Value;
             if (string.IsNullOrEmpty(ip))
             {
-                MessageBox.Show("请输入房主 IP 地址。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.T("join.probe_enter_ip"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -5740,7 +5986,7 @@ namespace ACLanLauncher
                     Dictionary<string, object> obj = serializer.Deserialize<Dictionary<string, object>>(sr.ReadToEnd());
                     if (obj != null)
                     {
-                        string name = obj.ContainsKey("name") ? obj["name"].ToString() : "未知房间";
+                        string name = obj.ContainsKey("name") ? obj["name"].ToString() : I18n.T("join.probe_unknown_room");
                         string track = obj.ContainsKey("track") ? obj["track"].ToString() : "";
                         string clients = obj.ContainsKey("clients") ? obj["clients"].ToString() : "0";
                         string maxClients = obj.ContainsKey("maxclients") ? obj["maxclients"].ToString() : "?";
@@ -5765,16 +6011,16 @@ namespace ACLanLauncher
                             (obj.ContainsKey("description") && obj["description"] != null && obj["description"].ToString().IndexOf("Custom Shaders Patch", StringComparison.OrdinalIgnoreCase) >= 0);
                         _joinRoomIsAi = detectedAi;
                         string baseTags = BuildRoomContentTags(resolvedTrack, carIds.ToArray());
-                        string contentTags = detectedAi ? ("[AI车流·需CSP] " + baseTags) : baseTags;
-                        _lblJoinRoomDetail.Text = string.Format("探测成功！房间：{0} | 赛道：{1} | 在线人数：{2}/{3}\r\n所需内容：{4}",
+                        string contentTags = detectedAi ? (I18n.T("room.tag_ai_prefix") + baseTags) : baseTags;
+                        _lblJoinRoomDetail.Text = I18n.F("join.probe_ok_fmt",
                             name, track, clients, maxClients, contentTags);
                     }
                 }
             }
             catch (Exception ex)
             {
-                _lblJoinRoomDetail.Text = "探测失败：无法连接到 " + ip + ":" + httpPort;
-                MessageBox.Show("无法探测到房间信息：\r\n" + ex.Message, "探测失败", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _lblJoinRoomDetail.Text = I18n.F("join.probe_fail_detail", ip, httpPort);
+                MessageBox.Show(I18n.F("join.probe_fail_msg", ex.Message), I18n.T("join.probe_fail_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -5809,12 +6055,12 @@ namespace ACLanLauncher
             }
             if (!ValidateAcExecutable()) return;
             string ip = _txtJoinIp.Text.Trim();
-            if (string.IsNullOrEmpty(ip)) { MessageBox.Show("请输入房主 IP 地址。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (string.IsNullOrEmpty(ip)) { MessageBox.Show(I18n.T("join.probe_enter_ip"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             CarInfo car = _cmbJoinCar.SelectedItem as CarInfo;
-            if (car == null) { MessageBox.Show("请选择一辆出战车辆。", "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (car == null) { MessageBox.Show(I18n.T("join.select_car"), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             if (car.IsMissingLocally)
             {
-                DialogResult dr = MessageBox.Show("本机未安装车辆：" + car.Id + "，继续直连可能会报错，是否继续？", "缺少车辆", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                DialogResult dr = MessageBox.Show(I18n.F("join.missing_car_msg", car.Id), I18n.T("join.missing_car_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (dr != DialogResult.Yes) return;
             }
 
@@ -5862,8 +6108,8 @@ namespace ACLanLauncher
                 if (string.IsNullOrEmpty(trackToJoin))
                 {
                     DialogResult cont = MessageBox.Show(
-                        string.Format("无法连接到服务器 http://{0}:{1}/INFO。\r\n请确认：\r\n1. 房主已成功开启服务器\r\n2. 房主已在“启动器设置”点击一键放行防火墙端口\r\n3. 房主 IP 地址填写正确\r\n\r\n是否仍要强行尝试连接？", ip, joinHttpPort),
-                        "服务器未响应", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                        I18n.F("join.unreachable_msg", ip, joinHttpPort),
+                        I18n.T("join.unreachable_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                     if (cont != DialogResult.Yes) return;
                 }
             }
@@ -5879,7 +6125,7 @@ namespace ACLanLauncher
         {
             using (FolderBrowserDialog fbd = new FolderBrowserDialog())
             {
-                fbd.Description = "请选择神力科莎安装目录 (包含 acs.exe)";
+                fbd.Description = I18n.T("set.fbd_desc");
                 if (Directory.Exists(_txtAcPath.Text)) fbd.SelectedPath = _txtAcPath.Text;
                 if (fbd.ShowDialog() == DialogResult.OK) _txtAcPath.Text = fbd.SelectedPath;
             }
@@ -5891,9 +6137,9 @@ namespace ACLanLauncher
             if (!string.IsNullOrEmpty(detected))
             {
                 _txtAcPath.Text = detected;
-                MessageBox.Show("已自动找到神力科莎路径：\r\n" + detected, "检测成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(I18n.F("set.detect_ok_msg", detected), I18n.T("set.detect_ok_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
-            else MessageBox.Show("未能自动检测到 Steam 中的神力科莎，请手动选择目录。", "未找到", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            else MessageBox.Show(I18n.T("set.detect_fail_msg"), I18n.T("set.detect_fail_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void OnSaveSettingsClick(object sender, EventArgs e)
@@ -5906,6 +6152,7 @@ namespace ACLanLauncher
             _config.DefaultHttpPort = (int)_numSetDefaultHttpPort.Value;
             _config.AssettoServerPath = _txtAssettoServerPath.Text.Trim();
             _config.DarkTheme = (_cmbThemeMode.SelectedIndex == 0);
+            if (_cmbLanguage != null) _config.Language = I18n.GetCodeByIndex(_cmbLanguage.SelectedIndex);
             _config.ConfirmBeforeInstallMod = _chkSetConfirmMod.Checked;
             _config.ConfirmBeforeHost = _chkSetConfirmHost.Checked;
             SaveConfig();
@@ -5916,7 +6163,7 @@ namespace ACLanLauncher
             _numJoinHttpPort.Value = _config.DefaultHttpPort;
 
             ScanContentAndRefreshUi();
-            MessageBox.Show("全部设置已保存！", "已保存", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(I18n.T("set.save_ok_msg"), I18n.T("set.save_ok_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void OnAddFirewallRulesClick(object sender, EventArgs e)
@@ -5939,11 +6186,11 @@ namespace ACLanLauncher
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
                 Process p = Process.Start(psi);
                 p.WaitForExit();
-                MessageBox.Show("已添加 Windows 防火墙入站放行规则 (9600 / 8081 / 45678)！", "完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(I18n.T("set.fw_ok_msg"), I18n.T("set.fw_ok_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("未能添加防火墙规则：\r\n" + ex.Message, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.F("set.fw_err_msg", ex.Message), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -5951,36 +6198,38 @@ namespace ACLanLauncher
         {
             if (_txtDiagLog == null) return;
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("=== 本机网络接口 (IPv4) ===");
+            sb.AppendLine(I18n.T("diag.sec_net"));
             foreach (string ip in GetAllLocalIpv4Addresses()) sb.AppendLine("  * " + ip);
             sb.AppendLine();
-            sb.AppendLine("=== 屏幕显示与高清缩放 (DPI) ===");
+            sb.AppendLine(I18n.T("diag.sec_dpi"));
             int dpiPct = (int)Math.Round(_currentDpi * 100f / 96f);
-            sb.AppendLine(string.Format("  当前窗口 DPI  : {0} DPI ({1}% 缩放 · Per-Monitor V2 高清矢量渲染)", (int)Math.Round(_currentDpi), dpiPct));
+            sb.AppendLine(I18n.F("diag.dpi_line", (int)Math.Round(_currentDpi), dpiPct));
             sb.AppendLine();
-            sb.AppendLine("=== 游戏核心文件自检 ===");
+            sb.AppendLine(I18n.T("diag.sec_files"));
             string acs = string.IsNullOrEmpty(_config.AcPath) ? "" : Path.Combine(_config.AcPath, "acs.exe");
             string srv = string.IsNullOrEmpty(_config.AcPath) ? "" : Path.Combine(_config.AcPath, @"server\acServer.exe");
             string appIdTxt = string.IsNullOrEmpty(_config.AcPath) ? "" : Path.Combine(_config.AcPath, "steam_appid.txt");
-            sb.AppendLine("  acs.exe        : " + (File.Exists(acs) ? "OK" : "缺失"));
-            sb.AppendLine("  acServer.exe   : " + (File.Exists(srv) ? "OK" : "缺失"));
-            sb.AppendLine("  steam_appid.txt: " + (File.Exists(appIdTxt) ? "OK (244210)" : "启动游戏时将自动创建"));
-            sb.AppendLine("  已扫描车辆   : " + _cars.Count);
-            sb.AppendLine("  已扫描赛道   : " + _tracks.Count);
-            sb.AppendLine("  用户 MOD 数  : " + _installedMods.Count);
+            string okText = I18n.T("common.ok_status");
+            string missText = I18n.T("common.missing");
+            sb.AppendLine("  acs.exe        : " + (File.Exists(acs) ? okText : missText));
+            sb.AppendLine("  acServer.exe   : " + (File.Exists(srv) ? okText : missText));
+            sb.AppendLine("  steam_appid.txt: " + (File.Exists(appIdTxt) ? (okText + " (244210)") : I18n.T("diag.appid_auto")));
+            sb.AppendLine(I18n.F("diag.cars_count", _cars.Count));
+            sb.AppendLine(I18n.F("diag.tracks_count", _tracks.Count));
+            sb.AppendLine(I18n.F("diag.mods_count", _installedMods.Count));
             sb.AppendLine();
-            sb.AppendLine("=== 联机 AI 车流环境自检 ===");
-            sb.AppendLine("  AssettoServer: " + (IsAssettoServerConfigured() ? "OK (已绑定)" : "未安装/未绑定"));
+            sb.AppendLine(I18n.T("diag.sec_ai"));
+            sb.AppendLine("  AssettoServer: " + (IsAssettoServerConfigured() ? I18n.T("diag.as_ok") : I18n.T("diag.as_no")));
             bool netReady;
             string netDesc = DetectAspNetCoreRuntimeStatus(out netReady);
-            sb.AppendLine("  .NET 运行库  : " + (netReady ? ("OK (" + netDesc + ")") : netDesc));
-            sb.AppendLine("  CSP 补丁     : " + (IsCspInstalled() ? "OK (dwrite.dll 已安装)" : "未安装 (进 AI 房必装)"));
+            sb.AppendLine("  .NET Runtime  : " + (netReady ? (okText + " (" + netDesc + ")") : netDesc));
+            sb.AppendLine("  CSP Patch    : " + (IsCspInstalled() ? I18n.T("diag.csp_ok") : I18n.T("diag.csp_no")));
             sb.AppendLine();
-            sb.AppendLine("=== 远程联机提示 ===");
-            sb.AppendLine("1. 同局域网/Wi-Fi：直接建房，好友在联机页自动发现房间。");
-            sb.AppendLine("2. 异地联机：推荐双方安装 Radmin VPN 或 ZeroTier，输入虚拟 IP 探测并直连。");
-            sb.AppendLine("3. 好友无法连接时，房主点击上方“一键放行联机防火墙端口”。");
-            sb.AppendLine("4. 联机加 AI 人机：点击联机页或设置页的【AI 安装教程】一键导入部署。");
+            sb.AppendLine(I18n.T("diag.sec_tips"));
+            sb.AppendLine(I18n.T("diag.tip1"));
+            sb.AppendLine(I18n.T("diag.tip2"));
+            sb.AppendLine(I18n.T("diag.tip3"));
+            sb.AppendLine(I18n.T("diag.tip4"));
             _txtDiagLog.Text = sb.ToString();
         }
 
@@ -5998,7 +6247,7 @@ namespace ACLanLauncher
             if (!string.IsNullOrEmpty(path) && Directory.Exists(path))
                 Process.Start(new ProcessStartInfo("explorer.exe", path) { UseShellExecute = true });
             else
-                MessageBox.Show("目录不存在：" + path, "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(I18n.F("msg.folder_missing", path), I18n.T("common.tip"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private string GetPrimaryLocalIp()

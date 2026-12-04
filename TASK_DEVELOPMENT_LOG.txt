@@ -1,6 +1,6 @@
 ================================================================================
 ASSETTO CORSA STEAM & LAN LAUNCHER - COMPLETE TASK DEVELOPMENT LOG
-Current Version : v2.3.10
+Current Version : v2.4.0
 Handoff Target  : Antigravity (Windows Local Development)
 Generated Date  : 2026-12-04
 ================================================================================
@@ -171,18 +171,32 @@ v2.3.10 (2026-12-04) - Per-Monitor V2 High-DPI Crisp Rendering (Fixes Blurry Fon
      ComboBox/ListBox ItemHeight & ClearType vector badge scaling, and modal dialog DPI inheritance.
   4) Replaced fragile Anchor positioning on sidebar bottom buttons and top IP banner with Dock layout.
 
+v2.4.0 (2026-12-04) - 11-Language Internationalization & Instant Settings Language Switcher
+- Added src/Localization.cs (I18n) supporting 11 world popular languages:
+  zh-CN (简体中文), zh-TW (繁體中文), en (English), ja (日本語), ko (한국어),
+  es (Español), fr (Français), de (Deutsch), it (Italiano), pt-BR (Português), ru (Русский).
+- Added live UI translation bindings (_i18nControls / _i18nColumns / _i18nCombos) and
+  ApplyLanguageToUi() + DpiScaler.UpdateFontFamily() for instant zero-restart language switching
+  in Settings -> Language, persisted to config.ini (Language=).
+- Auto-detects Windows UI culture on fresh start and localized all 3 modal dialogs, diagnostics,
+  MOD export/filter flags (InstalledModEntry.IsCar), and StandaloneSetup.cs installer UI.
+
 --------------------------------------------------------------------------------
 [CURRENT BUNDLE CONTENTS]
 --------------------------------------------------------------------------------
+- README.md                      (GitHub repository README)
+- LICENSE                        (MIT License)
 - ANTIGRAVITY_HANDOFF.md         (Technical specification & next-step roadmap)
 - TASK_DEVELOPMENT_LOG.txt       (This chronological development & bugfix log)
 - AC_LAN_Launcher_Setup/
     - src/ACLanLauncher.cs
+    - src/Localization.cs
     - installer/StandaloneSetup.cs
     - installer/SetupWizard.ps1
     - installer/Uninstall.ps1
     - installer/ACLanLauncher.iss
     - assets/app.ico
+    - assets/app.manifest
     - 安装_神力科莎启动器.bat
     - 生成便携版EXE.bat
     - 生成独立安装包EXE.bat

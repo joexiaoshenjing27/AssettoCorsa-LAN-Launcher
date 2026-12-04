@@ -27,7 +27,8 @@ echo [1/2] Compiling ACLanLauncher.exe ...
     /r:System.Web.Extensions.dll ^
     /r:System.IO.Compression.dll ^
     /r:System.IO.Compression.FileSystem.dll ^
-    "%~dp0src\ACLanLauncher.cs"
+    "%~dp0src\ACLanLauncher.cs" ^
+    "%~dp0src\Localization.cs"
 
 if errorlevel 1 (
     echo.

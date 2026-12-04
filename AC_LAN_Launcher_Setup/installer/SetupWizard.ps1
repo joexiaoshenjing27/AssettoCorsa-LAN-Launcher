@@ -5,7 +5,9 @@ Add-Type -AssemblyName System.Drawing
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PackageRoot = Split-Path -Parent $ScriptRoot
 $SourceCs = Join-Path $PackageRoot "src\ACLanLauncher.cs"
+$LocCs = Join-Path $PackageRoot "src\Localization.cs"
 $IconFile = Join-Path $PackageRoot "assets\app.ico"
+$ManifestFile = Join-Path $PackageRoot "assets\app.manifest"
 $UninstallSrc = Join-Path $ScriptRoot "Uninstall.ps1"
 
 $BgDark = [System.Drawing.Color]::FromArgb(18, 20, 26)
@@ -17,7 +19,7 @@ $TextPrimary = [System.Drawing.Color]::FromArgb(241, 245, 249)
 $TextMuted = [System.Drawing.Color]::FromArgb(148, 163, 184)
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "神力科莎本地联机启动器 - 安装向导 v2.3"
+$form.Text = "神力科莎本地联机启动器 - 安装向导 v2.4.0"
 $form.Size = New-Object System.Drawing.Size(580, 440)
 $form.StartPosition = "CenterScreen"
 $form.FormBorderStyle = "FixedDialog"
@@ -225,7 +227,13 @@ $btnInstall.Add_Click({
         if (Test-Path $destIco) {
             $cscArgs += "/win32icon:$destIco"
         }
+        if (Test-Path $ManifestFile) {
+            $cscArgs += "/win32manifest:$ManifestFile"
+        }
         $cscArgs += $SourceCs
+        if (Test-Path $LocCs) {
+            $cscArgs += $LocCs
+        }
 
         $compileOut = & $csc @cscArgs 2>&1
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path $exePath)) {
@@ -253,7 +261,7 @@ $btnInstall.Add_Click({
             $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ACLanLauncher"
             New-Item -Path $regPath -Force | Out-Null
             Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "神力科莎 Steam & 本地联机启动器"
-            Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value "2.3.5"
+            Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value "2.4.0"
             Set-ItemProperty -Path $regPath -Name "Publisher" -Value "AC LAN Launcher"
             Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $targetDir
             Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value $exePath

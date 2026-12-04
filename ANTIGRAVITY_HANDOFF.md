@@ -1,4 +1,4 @@
-# Antigravity Task Handoff: Assetto Corsa Steam & LAN Launcher (`v2.3.10`)
+# Antigravity Task Handoff: Assetto Corsa Steam & LAN Launcher (`v2.4.0`)
 
 > **Purpose**: Complete technical handoff document for continuing development, local Windows testing, and iteration in **Antigravity**.
 >
@@ -8,7 +8,7 @@
 
 * **Project Name**: 神力科莎 Steam & 本地联机启动器 (`ACLanLauncher`)
 
-* **Current Version**: `2.3.10`
+* **Current Version**: `2.4.0`
 
 * **Target Platform**: Windows 10 / 11 (Steam Assetto Corsa, AppID `244210`)
 
@@ -32,14 +32,15 @@
 
 | File Path | Role | 
 | ----- | ----- | 
-| `src/ACLanLauncher.cs` | Complete main application (4-menu sidebar UI, single-player launcher, MOD manager & ZIP exporter, LAN host/join, AssettoServer AI Traffic integration, Dark/Light theme engine) | 
+| `src/ACLanLauncher.cs` | Complete main application (4-menu sidebar UI, single-player launcher, MOD manager & ZIP exporter, LAN host/join, AssettoServer AI Traffic integration, Dark/Light theme & live i18n engine) | 
+| `src/Localization.cs` | 11-language internationalization dictionary (`zh-CN`, `zh-TW`, `en`, `ja`, `ko`, `es`, `fr`, `de`, `it`, `pt-BR`, `ru`), system locale detection, and native font selection (`I18n`) | 
 | `installer/StandaloneSetup.cs` | Standalone single-file `.exe` installer wizard; embeds `ACLanLauncher.exe` & `app.ico`, detects prior installations via Registry, closes running processes, upgrades in place while preserving user config | 
 | `installer/SetupWizard.ps1` | PowerShell GUI installation wizard (compiles `ACLanLauncher.exe` on target PC, creates shortcuts, registers Windows Uninstall entry) | 
 | `installer/Uninstall.ps1` | Clean GUI uninstaller for the PowerShell install flow | 
 | `installer/ACLanLauncher.iss` | Optional Inno Setup packaging script | 
 | `assets/app.ico` | Multi-resolution motorsport-themed Windows icon (`16x16` to `256x256`) | 
 | `assets/app.manifest` | Per-Monitor V2 DPI awareness Win32 manifest embedded into both launcher & standalone setup EXE | 
-| `生成独立安装包EXE.bat` | Compiles `ACLanLauncher.exe` and embeds it into a single-file `Installer_EXE\AC_LAN_Launcher_Setup_v2.3.5.exe` | 
+| `生成独立安装包EXE.bat` | Compiles `ACLanLauncher.exe` and embeds it into a single-file `Installer_EXE\AC_LAN_Launcher_Setup_v2.4.0.exe` | 
 | `生成便携版EXE.bat` | Compiles a portable `ACLanLauncher_Portable\ACLanLauncher.exe` without touching Registry or shortcuts | 
 | `安装_神力科莎启动器.bat` | Launches `installer/SetupWizard.ps1` directly | 
 | `README.md` | User-facing Chinese documentation | 
@@ -183,23 +184,24 @@
 "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /utf8output /optimize+ /target:winexe ^
     /out:"build_tmp\ACLanLauncher.exe" ^
     /win32icon:"assets\app.ico" ^
+    /win32manifest:"assets\app.manifest" ^
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
     /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
-    "src\ACLanLauncher.cs"
+    "src\ACLanLauncher.cs" "src\Localization.cs"
 
 ```
 
-### Build Single-File Upgradeable Installer (`AC_LAN_Launcher_Setup_v2.3.5.exe`)
+### Build Single-File Upgradeable Installer (`AC_LAN_Launcher_Setup_v2.4.0.exe`)
 
 ```
 "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /utf8output /optimize+ /target:winexe ^
-    /out:"Installer_EXE\AC_LAN_Launcher_Setup_v2.3.5.exe" ^
+    /out:"Installer_EXE\AC_LAN_Launcher_Setup_v2.4.0.exe" ^
     /win32icon:"assets\app.ico" ^
+    /win32manifest:"assets\app.manifest" ^
     /resource:"build_tmp\ACLanLauncher.exe",ACLanLauncher.exe ^
     /resource:"assets\app.ico",app.ico ^
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
     "installer\StandaloneSetup.cs"
-
 ```
 
 ## 5. History of Resolved Bugs (Do Not Regress)

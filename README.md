@@ -2,7 +2,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?logo=windows)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
 [![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20(Built--in)-512BD4)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
-[![Version](https://img.shields.io/badge/Release-v2.3.10-10B981)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)
+[![Version](https://img.shields.io/badge/Release-v2.4.0-10B981)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with](https://img.shields.io/badge/Built%20with-Google%20Antigravity%20%26%20Gemini-4285F4)](https://antigravity.google)
 
@@ -36,7 +36,8 @@
   - 下载官方压缩包后无需手动解压找路径，支持**自动扫描“下载”夹 / 拖入压缩包一键部署**（自动隔离安装 `AssettoServer` 避免破坏游戏目录 DLL，自动安装 `CSP` 到游戏根目录）。
   - 提供 4 档玩家水平对应的 AI 车流速度与密度配置。
 
-### 4. 现代界面与高分屏清晰适配 (`v2.3.10`)
+### 4. 多语言国际化、现代界面与高分屏清晰适配 (`v2.4.0`)
+- **全球 11 种热门语言实时切换**：支持 **简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Italiano、Português (Brasil)、Русский**，首次启动自动匹配系统语言，可在 **【启动器设置 → 界面语言 / Language】** 中即时切换并永久保存；独立安装程序同样支持 11 种语言切换。
 - **Per-Monitor V2 原生高 DPI 支持**：完整适配 16:9 与 16:10 高分屏（100% / 125% / 150% / 175% / 200% 缩放）及多屏跨屏拖动，字体与矢量图标全程清晰不发糊。
 - **深色 / 浅色双主题实时切换**，内置 Windows 防火墙端口（`9600` / `8081` / `45678`）一键放行与网络/DPI 诊断面板。
 
@@ -46,7 +47,7 @@
 
 ### 方式一：直接下载预编译安装包（推荐）
 前往本仓库右侧 **[Releases 页面](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)** 下载最新版：
-- **`AC_LAN_Launcher_Setup_v2.3.10.exe`**（单文件独立安装包）：
+- **`AC_LAN_Launcher_Setup_v2.4.0.exe`**（单文件独立安装包）：
   - 双击安装到本机（默认 `%LOCALAPPDATA%\ACLanLauncher`），自动创建**桌面快捷方式**、**Windows 开始菜单项**及系统卸载入口。
   - 后续升级直接双击新版安装包即可**自动关闭旧版并无缝覆盖升级**，完整保留所有个人配置。
 - **`ACLanLauncher.exe`**（便携版）：免安装、不写注册表，解压即用。
@@ -57,7 +58,7 @@
 Windows 10 / 11 系统自带 `.NET Framework 4.x` 编译器（`csc.exe`），无需安装 Visual Studio：
 1. 克隆或下载本仓库压缩包并解压。
 2. 进入 `AC_LAN_Launcher_Setup/` 目录：
-   - 双击 **`生成独立安装包EXE.bat`** → 生成单文件安装包 `Installer_EXE\AC_LAN_Launcher_Setup_v2.3.10.exe`
+   - 双击 **`生成独立安装包EXE.bat`** → 生成单文件安装包 `Installer_EXE\AC_LAN_Launcher_Setup_v2.4.0.exe`
    - 双击 **`生成便携版EXE.bat`** → 生成绿色便携版 `ACLanLauncher_Portable\ACLanLauncher.exe`
    - 双击 **`安装_神力科莎启动器.bat`** → 使用 PowerShell 图形向导在本机编译并直接安装
 
@@ -85,10 +86,11 @@ Windows 10 / 11 系统自带 `.NET Framework 4.x` 编译器（`csc.exe`），无
 ├── README.md                          # 项目主说明文档（本文件）
 ├── LICENSE                            # MIT 开源协议
 ├── ANTIGRAVITY_HANDOFF.md             # 架构设计、C# 5.0 语法与编码开发规范
-├── TASK_DEVELOPMENT_LOG.txt           # 完整版本迭代与问题修复日志 (v1.0 ~ v2.3.10)
+├── TASK_DEVELOPMENT_LOG.txt           # 完整版本迭代与问题修复日志 (v1.0 ~ v2.4.0)
 └── AC_LAN_Launcher_Setup/
     ├── src/
-    │   └── ACLanLauncher.cs           # 启动器完整源码 (C# 5.0 / .NET Framework 4.x WinForms)
+    │   ├── ACLanLauncher.cs           # 启动器核心源码 (C# 5.0 / .NET Framework 4.x WinForms)
+    │   └── Localization.cs            # 全球 11 种语言包与本地化字体管理 (I18n)
     ├── installer/
     │   ├── StandaloneSetup.cs         # 单文件自解压安装/无缝升级程序源码
     │   ├── SetupWizard.ps1            # PowerShell 图形化安装向导
