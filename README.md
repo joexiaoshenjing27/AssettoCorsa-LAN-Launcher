@@ -9,6 +9,21 @@
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with](https://img.shields.io/badge/Built%20with-Google%20Antigravity%20%26%20Gemini-4285F4)](https://antigravity.google)
 
+## ⬇️ Download (Windows 10 / 11)
+
+<p align="center">
+  <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe"><img src="https://img.shields.io/badge/⬇_Download_Installer-AC__LAN__Launcher__Setup__v2.4.0.exe-10B981?style=for-the-badge&logo=windows" alt="Download Installer"></a>
+  <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe"><img src="https://img.shields.io/badge/⬇_Download_Portable-ACLanLauncher.exe-0078D6?style=for-the-badge&logo=windows" alt="Download Portable EXE"></a>
+</p>
+
+| File | What it is |
+|---|---|
+| **[AC_LAN_Launcher_Setup_v2.4.0.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe)** *(Recommended)* | Installer — double-click to install, creates Desktop & Start Menu shortcuts, one-click upgrades |
+| **[ACLanLauncher.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe)** | Portable — no install, just double-click to run |
+
+> ✅ No Python, .NET SDK, or any other software required — just download and double-click.  
+> ⚠️ Do **not** use the `.bat` files or "Source code (zip)" unless you are a developer building from source.
+
 > A lightweight, zero-dependency Windows desktop launcher, MOD manager, and LAN/VPN multiplayer hub for **Steam *Assetto Corsa* (AppID `244210`)**.  
 > Compiled directly with Windows' built-in `.NET Framework 4.x` (`csc.exe`) into pure C# WinForms — **no Python, Node.js, or extra runtime installation required**.
 
@@ -45,15 +60,16 @@
 ## 📥 Download & Installation
 
 ### Option A: Pre-Built Releases (Recommended)
-Download the latest release from the **[Releases page](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)**:
-- **`AC_LAN_Launcher_Setup_v2.4.0.exe`** *(Standalone Installer & 1-Click Upgrader)*:
+Download directly or view all assets on the **[Releases page](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)**:
+- **[`AC_LAN_Launcher_Setup_v2.4.0.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe)** *(Standalone Installer & 1-Click Upgrader)*:
   - Installs to `%LOCALAPPDATA%\ACLanLauncher`, creates Desktop and Windows Start Menu shortcuts, and registers a standard uninstaller in Windows Apps & Features.
   - Re-running a newer installer automatically closes any running instance, upgrades in place, and preserves your existing `config.ini`.
-- **`ACLanLauncher.exe`** *(Portable Single-EXE)*: No installation or registry changes — run directly from any folder.
+- **[`ACLanLauncher.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe)** *(Portable Single-EXE)*: No installation or registry changes — run directly from any folder.
 
 > **Windows SmartScreen Note**: Because this independent open-source project does not use a paid commercial code-signing certificate, Windows Defender SmartScreen may show *"Windows protected your PC"* on first run. Click **More info → Run anyway**, or inspect the source code and compile locally in seconds using Option B.
 
-### Option B: Build from Source (Zero External SDK Required)
+### Option B: Build from Source (Developers Only)
+Regular users do not need this — use the `.exe` files above. The `.bat` scripts only compile the source with Windows' built-in `csc.exe`; they do **not** require Python.
 Windows 10 and 11 include the `.NET Framework 4.x` C# compiler (`csc.exe`) out of the box — no Visual Studio installation needed:
 1. Clone or download this repository.
 2. Open `AC_LAN_Launcher_Setup/` and run:

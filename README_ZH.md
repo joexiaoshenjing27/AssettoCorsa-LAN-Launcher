@@ -9,6 +9,21 @@
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with](https://img.shields.io/badge/Built%20with-Google%20Antigravity%20%26%20Gemini-4285F4)](https://antigravity.google)
 
+## ⬇️ 直接下载（Windows 10 / 11）
+
+<p align="center">
+  <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe"><img src="https://img.shields.io/badge/⬇_下载安装包-AC__LAN__Launcher__Setup__v2.4.0.exe-10B981?style=for-the-badge&logo=windows" alt="下载安装包"></a>
+  <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe"><img src="https://img.shields.io/badge/⬇_下载免安装版-ACLanLauncher.exe-0078D6?style=for-the-badge&logo=windows" alt="下载免安装版 EXE"></a>
+</p>
+
+| 文件 | 说明 |
+|---|---|
+| **[AC_LAN_Launcher_Setup_v2.4.0.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe)** *(推荐)* | 安装包——双击安装，自动创建桌面和开始菜单快捷方式，支持一键升级 |
+| **[ACLanLauncher.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe)** | 免安装版——下载后双击即可运行 |
+
+> ✅ 无需安装 Python 或任何其他软件，下载后双击即可使用。  
+> ⚠️ 普通用户请不要使用仓库里的 `.bat` 文件或 “Source code (zip)”，它们仅供开发者从源码编译。
+
 > 面向 **Steam 正版《神力科莎》(Assetto Corsa, AppID `244210`)** 的轻量级、零依赖 Windows 桌面启动器与局域网联机工具。  
 > 基于 Windows 系统内置 `.NET Framework 4.x` 原生 C# WinForms 编译，**无需安装 Python、Node.js 或任何第三方运行库**，双击即可使用。
 >
@@ -49,15 +64,16 @@
 ## 📥 下载与安装
 
 ### 方式一：直接下载预编译安装包（推荐）
-前往本仓库右侧 **[Releases 页面](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)** 下载最新版：
-- **`AC_LAN_Launcher_Setup_v2.4.0.exe`**（单文件独立安装包）：
+直接点击下方链接，或前往 **[Releases 页面](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)** 下载最新版：
+- **[`AC_LAN_Launcher_Setup_v2.4.0.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe)**（单文件独立安装包）：
   - 双击安装到本机（默认 `%LOCALAPPDATA%\ACLanLauncher`），自动创建**桌面快捷方式**、**Windows 开始菜单项**及系统卸载入口。
   - 后续升级直接双击新版安装包即可**自动关闭旧版并无缝覆盖升级**，完整保留所有个人配置。
-- **`ACLanLauncher.exe`**（便携版）：免安装、不写注册表，解压即用。
+- **[`ACLanLauncher.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe)**（便携版）：免安装、不写注册表，解压即用。
 
 > **关于 Windows SmartScreen 提示**：由于本工具为个人开源项目、未购买商业代码签名证书，首次运行预编译 EXE 时 Windows 可能会提示“已保护你的电脑”。你可以点击 **“更多信息 → 仍要运行”**，或者采用下方“方式二”直接审阅源码并在本机 3 秒原生编译。
 
-### 方式二：从源码本地编译（零第三方依赖）
+### 方式二：从源码本地编译（仅限开发者）
+普通用户无需此步骤，请直接下载上方的 `.exe` 文件。`.bat` 脚本仅调用 Windows 自带 `csc.exe` 编译，**不需要安装 Python**。
 Windows 10 / 11 系统自带 `.NET Framework 4.x` 编译器（`csc.exe`），无需安装 Visual Studio：
 1. 克隆或下载本仓库压缩包并解压。
 2. 进入 `AC_LAN_Launcher_Setup/` 目录：
