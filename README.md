@@ -1,136 +1,137 @@
-# 神力科莎 Steam & 本地联机启动器 (Assetto Corsa LAN Launcher)
+# Assetto Corsa LAN Launcher & MOD Manager
+
+**English** | [简体中文](README_ZH.md)
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?logo=windows)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
 [![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20(Built--in)-512BD4)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
-[![Version](https://img.shields.io/badge/Release-v2.4.0-10B981)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v2.4.0-10B981)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)
+[![Languages](https://img.shields.io/badge/Languages-11%20Supported-0EA5E9)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with](https://img.shields.io/badge/Built%20with-Google%20Antigravity%20%26%20Gemini-4285F4)](https://antigravity.google)
 
-> 面向 **Steam 正版《神力科莎》(Assetto Corsa, AppID `244210`)** 的轻量级、零依赖 Windows 桌面启动器与局域网联机工具。  
-> 基于 Windows 系统内置 `.NET Framework 4.x` 原生 C# WinForms 编译，**无需安装 Python、Node.js 或任何第三方运行库**，双击即可使用。
->
-> *A lightweight, zero-dependency Windows desktop launcher, MOD manager, and LAN multiplayer hub for Steam **Assetto Corsa** — built with pure .NET Framework 4.x WinForms and compiled using Windows' built-in `csc.exe`.*
+> A lightweight, zero-dependency Windows desktop launcher, MOD manager, and LAN/VPN multiplayer hub for **Steam *Assetto Corsa* (AppID `244210`)**.  
+> Compiled directly with Windows' built-in `.NET Framework 4.x` (`csc.exe`) into pure C# WinForms — **no Python, Node.js, or extra runtime installation required**.
 
 ---
 
-## ✨ 核心功能亮点
+## ✨ Key Features
 
-### 1. 主页 · 单人游戏一键直开
-- **自动检测 Steam 游戏路径**（支持多盘符 `libraryfolders.vdf` 扫描）与 Steam64 GUID。
-- **自带 / 官方 DLC / 用户 MOD 矢量图标标注**：下拉列表自带彩色图标徽章与来源筛选，一眼区分原版与 MOD 内容。
-- **完整比赛阶段与物理规则**：支持最快圈速、练习赛、冲刺赛、正赛、完整比赛周末，内置新手/标准/硬核预设，支持 ABS、TC、稳定性、自动离合、自动换挡、暖胎毯、胎耗、油耗、车损、赛道限制等全部参数。
-- **实时运行状态监控**：启动按钮自动同步 `acs.exe` 运行状态，支持一键启动/关闭游戏。
+### 1. Single Player Launcher
+- **Automatic Steam Discovery**: Detects your Steam installation across drives (`libraryfolders.vdf`), locates *Assetto Corsa*, and reads your Steam64 GUID automatically.
+- **Origin Badges & Filtering**: Vector icons and filters distinguish **Kunos Built-in**, **Official DLC**, and **User MOD** cars and tracks at a glance.
+- **Full Session & Realism Controls**: Supports Hotlap, Practice, Trackday, Sprint Race, and Race Weekend presets (Rookie / Standard / Pro), plus ABS, TC, stability control, auto-clutch, auto-shifter, tire blankets, fuel/tire wear, damage, and track limits. Writes `race.ini` cleanly and tracks live `acs.exe` status.
 
-### 2. MOD 浏览、拖拽安装与一键打包分享
-- **全局拖拽安装**：直接将车辆/赛道 MOD 压缩包（原生支持 `.zip`，安装 7-Zip 后支持 `.7z`/`.rar`）拖入窗口任意位置，自动解析结构并弹窗确认安装。
-- **安全管理与删除**：仅展示用户 MOD，自动保护游戏本体与官方 DLC 不被误删。
-- **一键导出分享给好友**：支持单选或多选已安装的 MOD，导出为标准目录结构的 `.zip`，好友拖进本启动器即可秒装同款 MOD。
-- **热门 MOD 社区直达**：内置 Overtake.gg、Assetto World、Vosán、SRP 首都高、RSS、VRC 等常用站点入口。
+### 2. MOD Browser, Drag-and-Drop Installer & ZIP Share Export
+- **Global Drag-and-Drop Install**: Drop car or track archives (native `.zip`, plus `.7z`/`.rar` when 7-Zip is installed) anywhere on the window to parse their structure and install with one confirmation.
+- **Safe Management**: Lists user-installed MODs separately and protects base-game and official DLC content from accidental deletion.
+- **One-Click ZIP Export for Friends**: Select one or more installed car/track MODs and export a clean, structured `.zip` bundle so friends can drag it into their launcher and match your server content in seconds.
+- **Quick Community Links**: Built-in shortcuts to Overtake.gg, Assetto World, Vosán, SRP, RSS, VRC, and more.
 
-### 3. 本地联机（局域网 / Radmin VPN / ZeroTier）与 AI 车流模式
-- **自动发现局域网房间 + 主动刷新**：多网卡子网定向广播 + `刷新房间列表` 主动探测，自动显示房主 IP、赛道、所需 **MOD / DLC 名称** 与允许车辆。
-- **可靠直连防跳原版启动器**：自动探测房主 HTTP `/INFO` 校验连通性、补全 `steam_appid.txt (244210)` 与 `race.ini` 完整参数，避免点击进房却跳回原版启动界面的常见问题。
-- **一键开服 + 端口残留自动清理**：自动生成 `server_cfg.ini` / `entry_list.ini` 并管理 `acServer.exe`，开服前自动清理残留服务端进程避免 `9600` 端口冲突，支持房主自选出战车辆本机一键加入。
-- **联机 AI 人机 (AssettoServer 车流模式) 保姆级部署向导**：
-  - 内置 4 项环境实时自检（`AssettoServer.exe`、微软 `ASP.NET Core Runtime 8.0`、`CSP` 补丁、赛道 `fast_lane.ai` 路线）。
-  - 下载官方压缩包后无需手动解压找路径，支持**自动扫描“下载”夹 / 拖入压缩包一键部署**（自动隔离安装 `AssettoServer` 避免破坏游戏目录 DLL，自动安装 `CSP` 到游戏根目录）。
-  - 提供 4 档玩家水平对应的 AI 车流速度与密度配置。
+### 3. LAN / VPN Multiplayer & AssettoServer AI Traffic Wizard
+- **Zero-Hassle LAN Discovery & Direct Join**: Multi-adapter subnet UDP broadcasting plus active HTTP `/INFO` probing displays host IP, track, allowed cars, and required **DLC / MOD names**. Automatically configures `steam_appid.txt (244210)` and `race.ini` so joining launches straight into the track instead of kicking back to the stock launcher.
+- **One-Click Server Hosting**: Generates `server_cfg.ini` and `entry_list.ini`, manages `acServer.exe`, cleans up stale processes to prevent `UDP/TCP 9600` port conflicts, and lets the host join locally in one click. Works over local LAN/Wi-Fi as well as virtual LANs (**ZeroTier**, **Radmin VPN**, **Tailscale**, etc.).
+- **Built-In AssettoServer AI Traffic Wizard**:
+  - Live 4-point environment check (`AssettoServer.exe`, Microsoft `ASP.NET Core Runtime 8.0`, Custom Shaders Patch `CSP`, and track `fast_lane.ai`).
+  - Auto-scans your `Downloads` folder or accepts dragged official archives to deploy **AssettoServer** into an isolated folder (keeping core game DLLs clean) and install **CSP** cleanly.
+  - Offers 4 AI traffic density and speed presets tailored by driver skill level.
 
-### 4. 多语言国际化、现代界面与高分屏清晰适配 (`v2.4.0`)
-- **全球 11 种热门语言实时切换**：支持 **简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Italiano、Português (Brasil)、Русский**，首次启动自动匹配系统语言，可在 **【启动器设置 → 界面语言 / Language】** 中即时切换并永久保存；独立安装程序同样支持 11 种语言切换。
-- **Per-Monitor V2 原生高 DPI 支持**：完整适配 16:9 与 16:10 高分屏（100% / 125% / 150% / 175% / 200% 缩放）及多屏跨屏拖动，字体与矢量图标全程清晰不发糊。
-- **深色 / 浅色双主题实时切换**，内置 Windows 防火墙端口（`9600` / `8081` / `45678`）一键放行与网络/DPI 诊断面板。
+### 4. 11 World Languages, Per-Monitor V2 High-DPI & Themes (`v2.4.0`)
+- **Live Language Switching (11 Languages)**: Supports **English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Italiano, Português (Brasil), and Русский**. Auto-detects your Windows UI language on first launch and switches every menu, dialog, guide, and table header **instantly without restarting** via **Settings → Language**. The standalone installer also supports all 11 languages.
+- **Per-Monitor V2 High-DPI Scaling**: Renders sharp typography and vector icons across **16:9 and 16:10** displays (`100%`–`200%+` scaling) and multi-monitor DPI transitions.
+- **Dark & Light Themes**, built-in one-click Windows Firewall rule setup (`UDP 9600`, `TCP 9600`, `HTTP 8081`, `UDP 45678`), and network/DPI diagnostics.
 
 ---
 
-## 📥 下载与安装
+## 📥 Download & Installation
 
-### 方式一：直接下载预编译安装包（推荐）
-前往本仓库右侧 **[Releases 页面](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)** 下载最新版：
-- **`AC_LAN_Launcher_Setup_v2.4.0.exe`**（单文件独立安装包）：
-  - 双击安装到本机（默认 `%LOCALAPPDATA%\ACLanLauncher`），自动创建**桌面快捷方式**、**Windows 开始菜单项**及系统卸载入口。
-  - 后续升级直接双击新版安装包即可**自动关闭旧版并无缝覆盖升级**，完整保留所有个人配置。
-- **`ACLanLauncher.exe`**（便携版）：免安装、不写注册表，解压即用。
+### Option A: Pre-Built Releases (Recommended)
+Download the latest release from the **[Releases page](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)**:
+- **`AC_LAN_Launcher_Setup_v2.4.0.exe`** *(Standalone Installer & 1-Click Upgrader)*:
+  - Installs to `%LOCALAPPDATA%\ACLanLauncher`, creates Desktop and Windows Start Menu shortcuts, and registers a standard uninstaller in Windows Apps & Features.
+  - Re-running a newer installer automatically closes any running instance, upgrades in place, and preserves your existing `config.ini`.
+- **`ACLanLauncher.exe`** *(Portable Single-EXE)*: No installation or registry changes — run directly from any folder.
 
-> **关于 Windows SmartScreen 提示**：由于本工具为个人开源项目、未购买商业代码签名证书，首次运行预编译 EXE 时 Windows 可能会提示“已保护你的电脑”。你可以点击 **“更多信息 → 仍要运行”**，或者采用下方“方式二”直接审阅源码并在本机 3 秒原生编译。
+> **Windows SmartScreen Note**: Because this independent open-source project does not use a paid commercial code-signing certificate, Windows Defender SmartScreen may show *"Windows protected your PC"* on first run. Click **More info → Run anyway**, or inspect the source code and compile locally in seconds using Option B.
 
-### 方式二：从源码本地编译（零第三方依赖）
-Windows 10 / 11 系统自带 `.NET Framework 4.x` 编译器（`csc.exe`），无需安装 Visual Studio：
-1. 克隆或下载本仓库压缩包并解压。
-2. 进入 `AC_LAN_Launcher_Setup/` 目录：
-   - 双击 **`生成独立安装包EXE.bat`** → 生成单文件安装包 `Installer_EXE\AC_LAN_Launcher_Setup_v2.4.0.exe`
-   - 双击 **`生成便携版EXE.bat`** → 生成绿色便携版 `ACLanLauncher_Portable\ACLanLauncher.exe`
-   - 双击 **`安装_神力科莎启动器.bat`** → 使用 PowerShell 图形向导在本机编译并直接安装
-
----
-
-## 🎮 局域网 / 异地联机快速上手
-
-1. **前置条件**：所有参与玩家需在 Steam 上安装正版 *Assetto Corsa*，并在启动器内打开 Steam 客户端。
-2. **房主开服**：
-   - 打开 **【本地联机 → 主持局域网房间】**，选择赛道、勾选允许的车辆与比赛规则。
-   - 若好友搜不到或连不上，先在 **【启动器设置】** 中点击 **【一键放行联机防火墙端口】**。
-   - 点击 **【启动本地联机房】**，再点 **【本机一键加入】** 即可进房。
-3. **好友加入**：
-   - **同局域网 / 同 Wi-Fi**：打开 **【本地联机 → 加入局域网房间】**，等待自动发现或点 **【刷新房间列表】**，选中房间后选车点击 **【立即直连加入比赛】**。
-   - **异地联机**：双方安装 Radmin VPN 或 ZeroTier 加入同一虚拟局域网，输入房主虚拟 IP 点击 **【探测房间信息 (HTTP)】** 后即可进房。
-4. **联机 AI 车流模式**：
-   - 在联机页点击 **【AI 安装教程】**，按界面 3 步引导下载并点击 **【自动扫描“下载”夹 / 一键安装】** 即可完成全部配置（房主需装 `AssettoServer` + `.NET 8` + `CSP`，进房好友只需装 `CSP`）。
+### Option B: Build from Source (Zero External SDK Required)
+Windows 10 and 11 include the `.NET Framework 4.x` C# compiler (`csc.exe`) out of the box — no Visual Studio installation needed:
+1. Clone or download this repository.
+2. Open `AC_LAN_Launcher_Setup/` and run:
+   - **`生成独立安装包EXE.bat`** → builds `Installer_EXE\AC_LAN_Launcher_Setup_v2.4.0.exe`
+   - **`生成便携版EXE.bat`** → builds `ACLanLauncher_Portable\ACLanLauncher.exe`
+   - **`安装_神力科莎启动器.bat`** → compiles and installs via a PowerShell setup wizard
 
 ---
 
-## 📁 仓库目录结构
+## 🎮 Multiplayer Quick Start
+
+1. **Prerequisites**: All players need a licensed Steam copy of *Assetto Corsa* with Steam running.
+2. **Host a Server**:
+   - Go to **LAN Multiplayer → Host LAN Room**, pick a track, select allowed cars, and configure session rules.
+   - If friends cannot discover or reach your room, click **Allow LAN Firewall Ports** under **Settings**.
+   - Click **Start Local Server**, then click **Host Join Local**.
+3. **Join a Room**:
+   - **Same LAN / Wi-Fi**: Open **LAN Multiplayer → Join LAN Room**, wait for auto-discovery or click **Refresh Room List**, select a car, and click **Direct Join Race**.
+   - **Remote / Virtual LAN**: Connect all players via Radmin VPN, ZeroTier, or Tailscale, enter the host's virtual IP, click **Probe Room Info (HTTP)**, and join.
+4. **AI Traffic Mode**:
+   - Click **AI Setup Guide** on the Multiplayer tab and follow the 3-step deployment wizard (the host needs `AssettoServer` + `.NET 8 Runtime` + `CSP`; joining friends only need `CSP`).
+
+---
+
+## 📁 Repository Structure
 
 ```text
 .
-├── README.md                          # 项目主说明文档（本文件）
-├── LICENSE                            # MIT 开源协议
-├── ANTIGRAVITY_HANDOFF.md             # 架构设计、C# 5.0 语法与编码开发规范
-├── TASK_DEVELOPMENT_LOG.txt           # 完整版本迭代与问题修复日志 (v1.0 ~ v2.4.0)
+├── README.md                          # Main English documentation (this file)
+├── README_ZH.md                       # Simplified Chinese documentation (简体中文说明)
+├── LICENSE                            # MIT License
+├── ANTIGRAVITY_HANDOFF.md             # Architecture, C# 5.0 rules & developer handoff notes
+├── TASK_DEVELOPMENT_LOG.txt           # Version changelog & troubleshooting history (v1.0 ~ v2.4.0)
 └── AC_LAN_Launcher_Setup/
     ├── src/
-    │   ├── ACLanLauncher.cs           # 启动器核心源码 (C# 5.0 / .NET Framework 4.x WinForms)
-    │   └── Localization.cs            # 全球 11 种语言包与本地化字体管理 (I18n)
+    │   ├── ACLanLauncher.cs           # Core launcher source (C# 5.0 / .NET Framework 4.x WinForms)
+    │   └── Localization.cs            # 11-language I18n engine & native font mapping
     ├── installer/
-    │   ├── StandaloneSetup.cs         # 单文件自解压安装/无缝升级程序源码
-    │   ├── SetupWizard.ps1            # PowerShell 图形化安装向导
-    │   ├── Uninstall.ps1              # 图形化卸载脚本
-    │   └── ACLanLauncher.iss          # 可选 Inno Setup 打包脚本
+    │   ├── StandaloneSetup.cs         # Multilingual single-file installer & upgrader source
+    │   ├── SetupWizard.ps1            # PowerShell GUI setup wizard
+    │   ├── Uninstall.ps1              # GUI uninstaller script
+    │   └── ACLanLauncher.iss          # Optional Inno Setup script
     ├── assets/
-    │   ├── app.ico                    # 多分辨率应用图标 (16x16 ~ 256x256)
-    │   └── app.manifest               # Per-Monitor V2 高 DPI 感知清单
-    ├── 生成独立安装包EXE.bat            # 一键编译单文件安装包
-    ├── 生成便携版EXE.bat               # 一键编译绿色便携版
-    ├── 安装_神力科莎启动器.bat          # PowerShell 图形安装入口
-    └── README.md                      # 安装包随附简体中文说明
+    │   ├── app.ico                    # Multi-resolution application icon (16x16 ~ 256x256)
+    │   └── app.manifest               # Per-Monitor V2 DPI-awareness manifest
+    ├── 生成独立安装包EXE.bat            # Build standalone installer EXE
+    ├── 生成便携版EXE.bat               # Build portable EXE
+    ├── 安装_神力科莎启动器.bat          # PowerShell GUI install launcher
+    └── README.md                      # Bundled Chinese setup guide
 ```
 
-### 开发者注意事项（编译规范）
-如需二次开发或提交 PR，请务必遵守项目内置编译约束（详见 [ANTIGRAVITY_HANDOFF.md](ANTIGRAVITY_HANDOFF.md)）：
-1. **严格遵循 C# 5.0 语法**：为兼容 Windows 内置 `csc.exe`，禁止使用 C# 6+ 语法（如 `$"..."`、`?.`、`=>` 表达式体、`nameof()`、`out var` 等）。
-2. **统一文件编码**：所有 `.cs` 和 `.ps1` 文件必须保存为 **UTF-8 with BOM + CRLF**。
-3. **PowerShell 5.1 规范**：`.ps1` 双引号字符串中禁止使用中文弯引号 `“` `”`，请改用 `【】` 或 `[]`。
+### Developer Guidelines
+If you modify the code or open a pull request, please follow the repository's build constraints (see [ANTIGRAVITY_HANDOFF.md](ANTIGRAVITY_HANDOFF.md)):
+1. **Strict C# 5.0 Compatibility**: To compile with Windows' built-in `csc.exe`, avoid C# 6+ syntax (no `$"..."` interpolation, `?.`, `=>` expression-bodied members, `nameof()`, or `out var`).
+2. **File Encoding**: Save all `.cs` and `.ps1` files as **UTF-8 with BOM + CRLF**.
+3. **PowerShell 5.1 Compatibility**: Avoid curly quotes inside `.ps1` double-quoted strings; use ASCII brackets (`[]` / `【】`).
+4. **Clean Commits**: Never commit compiled `.exe` binaries or personal `config.ini` files.
 
 ---
 
-## 🤖 AI 辅助开发声明 (Built with Google Antigravity & Gemini)
+## 🤖 AI-Assisted Development Disclosure (Google Antigravity & Gemini)
 
-本项目在 **Google Antigravity** 开发环境中借助 **Gemini** 模型协作完成架构设计、代码实现、高 DPI 适配与问题排查：
+This project was designed, implemented, refactored, and debugged in **Google Antigravity** with assistance from **Gemini** models:
 
-- **开发透明度**：核心代码、安装程序与文档均由人工需求定义、审查并在真实 Windows 环境下实机编译验证，同时借助 Google Antigravity 与 Gemini 模型提升工程效率。
-- **独立性与责任声明**：本项目为社区维护的独立开源工具，**与 Google、Google DeepMind 无官方隶属或背书关系**；所有代码均以源码形式公开，由项目维护者与开源社区负责审查、测试与后续维护。
-
----
-
-## ⚖️ 商标、版权与合规声明 (Disclaimer & Compliance)
-
-- **非官方工具**：本项目与 **Kunos Simulazioni**（*Assetto Corsa* 开发商）、**505 Games** 及 **Valve Corporation**（*Steam*）无任何官方关联或赞助关系；所有相关商标版权归其各自所有者所有。
-- **不含任何受版权保护的第三方资产**：本仓库**仅包含原创启动器源码、图标、构建脚本与文档**，不包含任何《神力科莎》游戏文件、官方 DLC、第三方 MOD、AssettoServer 程序或 Custom Shaders Patch (CSP) 二进制文件。
-- **正版与第三方软件条款**：使用本工具需要拥有 Steam 正版《神力科莎》。向导中引用的第三方组件（如 AssettoServer、CSP、.NET Runtime、7-Zip、Radmin VPN、ZeroTier 等）均直接跳转至其官方网站，请用户自行遵守对应软件的许可协议。
-- **隐私与安全**：本程序**零遥测、零联网上报、无广告、无后台驻留服务**；所有设置均仅保存在本机 `%APPDATA%\ACLanLauncher\config.ini`，联机通信仅在你主动建房或加入房间时在局域网/指定 IP 间进行。
+- **Transparency**: Requirements, architecture review, source verification, and real-hardware Windows testing were performed by the human maintainer, with Google Antigravity and Gemini models assisting code generation, Per-Monitor V2 High-DPI refinement, and 11-language localization.
+- **Independence**: This is an independent community open-source project and is **not affiliated with, sponsored by, or officially endorsed by Google or Google DeepMind**.
 
 ---
 
-## 📄 开源许可 (License)
+## ⚖️ Disclaimer & Compliance
 
-本项目基于 **[MIT License](LICENSE)** 开源，欢迎自由使用、修改、二次分发与提交 Issue / Pull Request！
+- **Unofficial Community Tool**: Not affiliated with or endorsed by **Kunos Simulazioni S.r.l.** (*Assetto Corsa*), **505 Games**, or **Valve Corporation** (*Steam*). All trademarks belong to their respective owners.
+- **No Copyrighted Third-Party Assets**: This repository contains **only original launcher source code, icons, build scripts, and documentation**. It does not redistribute any *Assetto Corsa* game files, official DLCs, third-party MODs, AssettoServer binaries, or Custom Shaders Patch (CSP) binaries.
+- **Legitimate Software & Third-Party Licenses**: Requires a legitimate Steam installation of *Assetto Corsa*. External tools referenced by the setup wizard (AssettoServer, CSP, .NET Runtime, 7-Zip, Radmin VPN, ZeroTier, etc.) link directly to their official upstream sources and remain subject to their respective licenses.
+- **Privacy & Security**: Zero telemetry, zero analytics, zero ads, and zero background services. Settings are stored locally in `%APPDATA%\ACLanLauncher\config.ini`, and multiplayer packets are sent only between participants when you host or join a session.
+
+---
+
+## 📄 License
+
+Released under the **[MIT License](LICENSE)**. Contributions, bug reports, and pull requests are welcome!
