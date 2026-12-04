@@ -1,0 +1,190 @@
+================================================================================
+ASSETTO CORSA STEAM & LAN LAUNCHER - COMPLETE TASK DEVELOPMENT LOG
+Current Version : v2.3.10
+Handoff Target  : Antigravity (Windows Local Development)
+Generated Date  : 2026-12-04
+================================================================================
+
+[ENVIRONMENT & BUILD CONSTRAINTS]
+- Target OS       : Windows 10 / 11 (Steam Assetto Corsa, AppID 244210)
+- Compiler        : Built-in Windows .NET Framework 4.x csc.exe (C# 5.0 ONLY)
+- Forbidden Syntax: C# 6+ features ($"...", ?., => expr bodies, nameof(), out var)
+- Encoding        : UTF-8 with BOM + CRLF for all .cs and .ps1 files
+- PowerShell Rule : Never use Chinese curly quotes (“ ”) inside double-quoted strings in .ps1
+
+--------------------------------------------------------------------------------
+[CHRONOLOGICAL VERSION & TASK HISTORY]
+--------------------------------------------------------------------------------
+
+v1.0 (2026-12-02) - Initial Steam & LAN Launcher + Installer Wizard
+- Created core WinForms launcher (src/ACLanLauncher.cs) with Steam auto-detection
+  (HKCU/HKLM registry + steamapps/libraryfolders.vdf), car/track scanner, Quick Launch,
+  Host LAN (acServer.exe + UDP 45678 broadcast), Join LAN (auto-discovery + HTTP /INFO),
+  and Windows Firewall helper (9600/8081/45678).
+- Generated custom motorsport multi-resolution icon (assets/app.ico).
+- Created graphical PowerShell installer (installer/SetupWizard.ps1), Uninstall.ps1,
+  Inno Setup script (installer/ACLanLauncher.iss), and 安装_神力科莎启动器.bat.
+
+v1.1 (2026-12-02) - Base Game / Official DLC / User MOD Icon Badges
+- Added ContentClassifier with Assetto Corsa Base Game, Free Bonus Pack, Official DLC,
+  and User MOD lookup sets plus ui_car.json / ui_track.json author verification.
+- Implemented custom vector-drawn icon badges (DrawOriginBadge) on OwnerDrawFixed
+  ComboBoxes and Host car multi-select ListBox:
+    [自带] Sky Blue Shield  |  [DLC] Amber Gold Diamond  |  [MOD] Purple Plus-Box
+- Added source origin filter dropdowns and Host MOD compatibility warnings.
+
+v1.2 (2026-12-02) - Drag-and-Drop MOD Archive Installer & Server MOD/DLC Display
+- Added recursive window DragEnter/DragDrop support for .zip (native ZipFile) and
+  .7z/.rar (via 7-Zip if installed).
+- Added MOD parser (DetectModItems) & confirmation popup (ShowModInstallConfirmDialog)
+  displaying MOD type, name, folder ID, author, and new/overwrite status.
+- Added server MOD/DLC name broadcast & display column in Join LAN room list.
+- Added /r:System.IO.Compression.dll and /r:System.IO.Compression.FileSystem.dll to build.
+
+v1.3 (2026-12-02) - Start Server Confirmation Dialog
+- Added ShowStartServerConfirmDialog before starting acServer.exe, displaying full room
+  summary (room name, host IP, track, max players, ports, rules, MOD/DLC tags, car list).
+
+v2.0 (2026-12-02) - Full 4-Menu Sidebar Architecture
+- Refactored UI into 4-menu left sidebar layout:
+  1) 主页 · 单人游戏: 5 session modes (Hotlap, Practice, Sprint, Race, Race Weekend),
+     durations/laps, AI count/level, weather/time, ABS/TC, Tyre Wear, Fuel Rate, Damage,
+     Track Limits Penalties, Allowed Tyres Out, Stability, Auto Clutch, Tyre Blankets,
+     plus 3 realism presets (新手友好 / 标准拟真 / 硬核 Pro). Writes assists.ini + race.ini.
+  2) MOD 浏览与管理: Drag-and-drop install, installed User MOD list, search/filter,
+     open folder, safe delete (User MODs only), plus 7 popular AC MOD websites
+     (Overtake.gg, Assetto World, Vosán, SRP, RSS, VRC, Assetto Corsa Club).
+  3) 本地联机 (加入/主持): Join & Host sub-tabs; Host includes matching full race rules.
+  4) 启动器设置: Global config, confirmation toggles, Restore Defaults, Firewall & diagnostics.
+
+v2.0.1 (2026-12-02) - BUGFIX: PowerShell 5.1 Curly Quote ParserError
+- Issue   : SetupWizard.ps1 line 132 threw UnexpectedToken on Chinese curly quotes (“ ”).
+- Fix     : Replaced all Unicode curly quotes in SetupWizard.ps1 and Uninstall.ps1 with 【】.
+
+v2.1 (2026-12-02) - Live Game Running Toggle & Server Password Controls
+- Added 1s process monitor (_gameWatchTimer) checking acs / acs_x86.
+- Launch buttons dynamically switch to "游戏已启动（点击关闭游戏）" and close acs.exe
+  on second click.
+- Upgraded Host server password UI to checkbox + masked TextBox + Show Password toggle.
+- Documented AC limitation: official acServer.exe does not natively support racing AI.
+
+v2.1.1 (2026-12-02) - Dual Batch Build Scripts
+- Added 生成便携版EXE.bat alongside 安装_神力科莎启动器.bat to compile a standalone
+  portable ACLanLauncher_Portable/ACLanLauncher.exe without modifying Registry/shortcuts.
+
+v2.2 (2026-12-02) - Export Installed MODs to Shareable ZIP
+- Enabled MultiSelect on installed MOD ListView and added OnExportSelectedModsClick.
+- Exports 1 or multiple selected MODs into standard AC structure
+  (content/cars/<id>/... and content/tracks/<id>/...) for one-click drag install by friends.
+
+v2.2.1 (2026-12-02) - BUGFIX: C# Escape Sequences in Export Code
+- Issue   : Non-raw Python patch left unescaped newlines/backslashes on lines 1746-1772.
+- Fix     : Fixed string/char escapes and added automated line-by-line C# lexer audit.
+
+v2.3 (2026-12-03) - AssettoServer AI Traffic Mode (4 Skill Tiers) & Dark/Light Theme
+- Added server engine switcher in Host tab: Official acServer.exe vs AssettoServer.exe.
+- Added 4 player-skill AI Traffic difficulty tiers (65 / 95 / 125 / 155 km/h) + AI count,
+  auto-generating cfg/extra_cfg.yml and entry_list.ini (AI=fixed slots).
+- Added live Dark / Light theme engine (ApplyThemePalette + ApplyThemeToAllControls)
+  with instant switch in Settings and persistence in config.ini.
+
+v2.3.1 (2026-12-03) - Single-File Self-Extracting Upgradeable Installer EXE
+- Created installer/StandaloneSetup.cs and 生成独立安装包EXE.bat.
+- Embeds ACLanLauncher.exe + app.ico via csc.exe /resource: into a single Setup EXE.
+- Detects existing installation in HKCU Uninstall registry, auto-closes running old
+  ACLanLauncher.exe, upgrades in place, updates version/shortcuts, preserves config.ini.
+
+v2.3.2 (2026-12-04) - BUGFIX: AssettoServer MissingCarChecksums / data.acd Error
+- Issue   : AssettoServer failed with "No data.acd found for abarth500".
+- Fix     : Added SyncAssettoServerContent() to copy selected cars' data.acd and track
+            models*.ini, data/surfaces.ini, ui/, and ai/fast_lane.ai into AssettoServer's
+            content/ folder, plus IgnoreConfigurationErrors (MissingCarChecksums: true,
+            MissingTrackParams: true) in cfg/extra_cfg.yml.
+
+v2.3.3 (2026-12-04) - Host Own Car Selector
+- Added _cmbHostMyCar dropdown synced to checked room cars so the host can choose which
+  allowed car to drive when clicking "本机一键加入".
+
+v2.3.4 (2026-12-04) - Auto Shifter (自动换挡) Toggle
+- Added Auto Shifter checkboxes on Home, Host LAN, and Join LAN pages.
+- Writes AUTO_SHIFTER_ALLOWED to server_cfg.ini and syncs AUTO_SHIFTER=1/0 to local
+  Documents\Assetto Corsa\cfgssists.ini before launching acs.exe.
+
+v2.3.5 (2026-12-04) - BUGFIX: Remote Players Launching Game Without Entering Server
+- Issue   : Remote players clicking Join opened acs.exe without connecting to host server.
+- Root Cause: race.ini lacked [RACE] TRACK / CONFIG_TRACK and had an empty [REMOTE] GUID.
+- Fix     :
+  1) Added DetectOrGenerateSteamGuid() reading HKCU\Software\Valve\Steam\ActiveProcess
+     ActiveUser (+ 76561197960265728L) or loginusers.vdf (with 17-digit LAN fallback).
+  2) OnJoinServerClick auto-probes http://<ip>:<httpPort>/INFO to verify reachability and
+     resolve exact TRACK / CONFIG_TRACK / PORT / SERVER_NAME.
+  3) WriteRemoteRaceIni now writes complete [REMOTE], [RACE] (with TRACK & CONFIG_TRACK),
+     [CAR_0] (with valid SKIN), and [SESSION_0].
+
+v2.3.6 (2026-12-04) - Interactive AI Multiplayer Setup Wizard & One-Click Zip Deployment
+- Added ShowAiSetupGuideDialog() accessible from Host LAN, Join LAN, and Settings pages:
+  1) Live 4-item environment check: AssettoServer.exe, Microsoft ASP.NET Core Runtime 8.0,
+     Custom Shaders Patch (dwrite.dll + extension/), and current track fast_lane.ai spline.
+  2) Step-by-step post-download actions: auto-scans Windows Downloads/Desktop or lets users
+     pick/drag assetto-server-win-x64.zip (auto-extracts to isolated %LOCALAPPDATA%\ACLanLauncher\AssettoServer
+     and binds path) and CSP lights-patch*.zip (auto-installs dwrite.dll + extension/ into AC root).
+  3) Upgraded global Drag & Drop (ProcessModArchiveInstall) to recognize AssettoServer and CSP archives.
+  4) Fixed AssettoServer AI Traffic session lock: automatically locks Host session to [PRACTICE]
+     with INFINITE=1 (omitting [QUALIFY]/[RACE]), warns if track lacks fast_lane.ai or client lacks CSP,
+     and broadcasts [AI车流·需CSP] tag to LAN clients.
+
+v2.3.7 (2026-12-04) - BUGFIX: Joining PC Opening Vanilla AC Launcher Instead of Entering Server
+- Issue   : Clean Steam PCs without steam_appid.txt launched vanilla AssettoCorsa.exe instead of
+            entering the LAN room when clicking Join (SteamAPI_RestartAppIfNecessary redirect).
+- Fix     :
+  1) EnsureSteamAppIdFile() auto-writes steam_appid.txt (244210) into AC root and LaunchAcsExe()
+     passes SteamAppId=244210 / SteamGameId=244210 environment variables before starting acs.exe.
+  2) Fixed HTTP /INFO AI-server false positive where official acServer returned "extra": false.
+  3) Upgraded SendLanBeacon() to send directed subnet broadcasts on every active IPv4 NIC and
+     prioritized physical LAN/Wi-Fi adapters over VPN/virtual adapters (e.g. QuickFox) in IP list.
+  4) Added /silent /launch CLI support to StandaloneSetup.cs for automatic local upgrades.
+
+v2.3.8 (2026-12-04) - Join LAN Room Refresh Button & Active Discovery Query
+- Added "刷新房间列表" button in Join LAN room list header (OnRefreshRoomsClick).
+- Clears stale entries, restarts UDP listener if needed, and broadcasts an active ACLAN_DISCOVER
+  query across all active IPv4 NICs; hosts reply immediately via unicast + broadcast beacon.
+
+v2.3.9 (2026-12-04) - BUGFIX: Port 9600 Bind 10048 Crash From Orphaned Server Processes
+- Issue   : Upgrading or abruptly closing the launcher left acServer.exe running in the background,
+            causing bind 10048 / panic on next server start.
+- Fix     :
+  1) Added CleanupResidualServerProcesses() in OnStartServerClick to terminate stale acServer /
+     AssettoServer processes before starting a new LAN room.
+  2) Updated StandaloneSetup.StopRunningLauncher() to stop lingering acServer / AssettoServer
+     processes alongside ACLanLauncher.exe during upgrades.
+
+v2.3.10 (2026-12-04) - Per-Monitor V2 High-DPI Crisp Rendering (Fixes Blurry Fonts on 16:10 Screens)
+- Issue   : High-DPI 16:10 displays (125%/150%/175%/200% Windows scaling) rendered blurry bitmap-scaled
+            fonts because the WinForms executables lacked DPI awareness and DPI layout scaling.
+- Fix     :
+  1) Added assets/app.manifest declaring PerMonitorV2, PerMonitor, System DPI awareness and embedded
+     it via /win32manifest into both ACLanLauncher.exe and AC_LAN_Launcher_Setup_v2.3.10.exe.
+  2) Added runtime EnableHighDpiSupport() (SetProcessDpiAwarenessContext PerMonitorV2 -> PerMonitor ->
+     System fallback) in both MainForm and SetupForm.
+  3) Implemented deterministic 96-DPI-based DpiScaler with dynamic WM_DPICHANGED support, screen
+     WorkingArea clamping (preventing clipping on 16:10 laptops), ListView column scaling, owner-drawn
+     ComboBox/ListBox ItemHeight & ClearType vector badge scaling, and modal dialog DPI inheritance.
+  4) Replaced fragile Anchor positioning on sidebar bottom buttons and top IP banner with Dock layout.
+
+--------------------------------------------------------------------------------
+[CURRENT BUNDLE CONTENTS]
+--------------------------------------------------------------------------------
+- ANTIGRAVITY_HANDOFF.md         (Technical specification & next-step roadmap)
+- TASK_DEVELOPMENT_LOG.txt       (This chronological development & bugfix log)
+- AC_LAN_Launcher_Setup/
+    - src/ACLanLauncher.cs
+    - installer/StandaloneSetup.cs
+    - installer/SetupWizard.ps1
+    - installer/Uninstall.ps1
+    - installer/ACLanLauncher.iss
+    - assets/app.ico
+    - 安装_神力科莎启动器.bat
+    - 生成便携版EXE.bat
+    - 生成独立安装包EXE.bat
+    - README.md
+================================================================================

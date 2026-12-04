@@ -1,0 +1,23 @@
+# Compiled binaries & build artifacts (published via GitHub Releases instead of Git history)
+AC_LAN_Launcher_Setup/build_tmp/
+AC_LAN_Launcher_Setup/Installer_EXE/
+AC_LAN_Launcher_Setup/ACLanLauncher_Portable/
+*.exe
+*.dll
+*.pdb
+
+# Local user configs & runtime logs
+config.ini
+*.log
+*.zip
+*.7z
+*.rar
+
+# IDE / OS temporary files
+.vs/
+.vscode/
+*.user
+Thumbs.db
+desktop.ini
+.DS_Store
+RELEASE_NOTES_*.md
