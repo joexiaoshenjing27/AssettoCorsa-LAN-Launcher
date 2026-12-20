@@ -19,7 +19,7 @@ $TextPrimary = [System.Drawing.Color]::FromArgb(241, 245, 249)
 $TextMuted = [System.Drawing.Color]::FromArgb(148, 163, 184)
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "神力科莎本地联机启动器 - 安装向导 v2.4.0"
+$form.Text = "AC LAN Launcher - 安装向导 v3.0.0"
 $form.Size = New-Object System.Drawing.Size(580, 440)
 $form.StartPosition = "CenterScreen"
 $form.FormBorderStyle = "FixedDialog"
@@ -44,7 +44,7 @@ $bar.BackColor = $AccentRed
 $header.Controls.Add($bar)
 
 $lblTitle = New-Object System.Windows.Forms.Label
-$lblTitle.Text = "神力科莎 Steam & 本地联机启动器"
+$lblTitle.Text = "AC LAN Launcher"
 $lblTitle.Font = New-Object System.Drawing.Font("Microsoft YaHei UI", 13.5, [System.Drawing.FontStyle]::Bold)
 $lblTitle.ForeColor = $TextPrimary
 $lblTitle.Location = New-Object System.Drawing.Point(22, 12)
@@ -98,7 +98,7 @@ $form.Controls.Add($btnBrowse)
 
 # Checkboxes
 $chkDesktop = New-Object System.Windows.Forms.CheckBox
-$chkDesktop.Text = "创建桌面快捷方式 (神力科莎 LAN 启动器)"
+$chkDesktop.Text = "创建桌面快捷方式 (AC LAN Launcher)"
 $chkDesktop.Checked = $true
 $chkDesktop.Location = New-Object System.Drawing.Point(28, 162)
 $chkDesktop.AutoSize = $true
@@ -172,7 +172,7 @@ function Create-Shortcut($LinkPath, $TargetPath, $WorkingDir, $IconPath) {
     $sc = $ws.CreateShortcut($LinkPath)
     $sc.TargetPath = $TargetPath
     $sc.WorkingDirectory = $WorkingDir
-    if (Test-Path $IconPath) { $sc.IconLocation = $IconPath }
+    if ($IconPath) { $sc.IconLocation = $IconPath }
     $sc.Save()
 }
 
@@ -248,23 +248,28 @@ $btnInstall.Add_Click({
         "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -STA -File `"%~dp0Uninstall.ps1`"`r`n" | Set-Content -Path $uninstBat -Encoding ASCII
 
         if ($chkDesktop.Checked) {
-            $desktopLnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "神力科莎 LAN 启动器.lnk"
-            Create-Shortcut $desktopLnk $exePath $targetDir $destIco
+            $desktopDir = [Environment]::GetFolderPath("Desktop")
+            Remove-Item -Path (Join-Path $desktopDir "神力科莎 LAN 启动器.lnk") -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path (Join-Path $desktopDir "Assetto Corsa LAN Launcher.lnk") -Force -ErrorAction SilentlyContinue
+            $desktopLnk = Join-Path $desktopDir "AC LAN Launcher.lnk"
+            Create-Shortcut $desktopLnk $exePath $targetDir ($exePath + ",0")
         }
 
         if ($chkStartMenu.Checked) {
-            $smDir = Join-Path ([Environment]::GetFolderPath("Programs")) "神力科莎 LAN 启动器"
-            New-Item -ItemType Directory -Force -Path $smDir | Out-Null
-            Create-Shortcut (Join-Path $smDir "神力科莎 LAN 启动器.lnk") $exePath $targetDir $destIco
-            Create-Shortcut (Join-Path $smDir "卸载启动器.lnk") $uninstBat $targetDir $destIco
+            $programsDir = [Environment]::GetFolderPath("Programs")
+            foreach ($oldName in @("神力科莎 LAN 启动器", "Assetto Corsa LAN Launcher")) {
+                Remove-Item -Path (Join-Path $programsDir $oldName) -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Item -Path (Join-Path $programsDir ($oldName + ".lnk")) -Force -ErrorAction SilentlyContinue
+            }
+            Create-Shortcut (Join-Path $programsDir "AC LAN Launcher.lnk") $exePath $targetDir ($exePath + ",0")
 
             $regPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ACLanLauncher"
             New-Item -Path $regPath -Force | Out-Null
-            Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "神力科莎 Steam & 本地联机启动器"
-            Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value "2.4.0"
+            Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "AC LAN Launcher"
+            Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value "3.0.0"
             Set-ItemProperty -Path $regPath -Name "Publisher" -Value "AC LAN Launcher"
             Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $targetDir
-            Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value $exePath
+            Set-ItemProperty -Path $regPath -Name "DisplayIcon" -Value ($exePath + ",0")
             Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File `"$targetDir\Uninstall.ps1`""
         }
 

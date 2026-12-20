@@ -1,10 +1,10 @@
-# Assetto Corsa LAN Launcher & MOD Manager
+# AC LAN Launcher (Assetto Corsa LAN Launcher & MOD Manager)
 
 **English** | [简体中文](README_ZH.md)
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?logo=windows)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
-[![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20(Built--in)-512BD4)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
-[![Release](https://img.shields.io/badge/Release-v2.4.0-10B981)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)
+[![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20%2B%20WebView2-512BD4)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
+[![Release](https://img.shields.io/badge/Release-v3.0.0-D91B42)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)
 [![Languages](https://img.shields.io/badge/Languages-11%20Supported-0EA5E9)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with](https://img.shields.io/badge/Built%20with-Google%20Antigravity%20%26%20Gemini-4285F4)](https://antigravity.google)
@@ -12,20 +12,20 @@
 ## ⬇️ Download (Windows 10 / 11)
 
 <p align="center">
-  <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe"><img src="https://img.shields.io/badge/⬇_Download_Installer-AC__LAN__Launcher__Setup__v2.4.0.exe-10B981?style=for-the-badge&logo=windows" alt="Download Installer"></a>
+  <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v3.0.0.exe"><img src="https://img.shields.io/badge/⬇_Download_Installer-AC__LAN__Launcher__Setup__v3.0.0.exe-10B981?style=for-the-badge&logo=windows" alt="Download Installer"></a>
   <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe"><img src="https://img.shields.io/badge/⬇_Download_Portable-ACLanLauncher.exe-0078D6?style=for-the-badge&logo=windows" alt="Download Portable EXE"></a>
 </p>
 
 | File | What it is |
 |---|---|
-| **[AC_LAN_Launcher_Setup_v2.4.0.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe)** *(Recommended)* | Installer — double-click to install, creates Desktop & Start Menu shortcuts, one-click upgrades |
+| **[AC_LAN_Launcher_Setup_v3.0.0.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v3.0.0.exe)** *(Recommended)* | Installer — double-click to install, creates Desktop & Start Menu shortcuts, one-click upgrades |
 | **[ACLanLauncher.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe)** | Portable — no install, just double-click to run |
 
 > ✅ No Python, .NET SDK, or any other software required — just download and double-click.  
 > ⚠️ Do **not** use the `.bat` files or "Source code (zip)" unless you are a developer building from source.
 
 > A lightweight, zero-dependency Windows desktop launcher, MOD manager, and LAN/VPN multiplayer hub for **Steam *Assetto Corsa* (AppID `244210`)**.  
-> Compiled directly with Windows' built-in `.NET Framework 4.x` (`csc.exe`) into pure C# WinForms — **no Python, Node.js, or extra runtime installation required**.
+> Powered by a modern **WebView2 + React / Tailwind** desktop UI embedded directly inside a single native `.NET Framework 4.x` executable — **no Python, Node.js, or extra runtime installation required** on Windows 10/11.
 
 ---
 
@@ -50,10 +50,11 @@
   - Auto-scans your `Downloads` folder or accepts dragged official archives to deploy **AssettoServer** into an isolated folder (keeping core game DLLs clean) and install **CSP** cleanly.
   - Offers 4 AI traffic density and speed presets tailored by driver skill level.
 
-### 4. 11 World Languages, Per-Monitor V2 High-DPI & Themes (`v2.4.0`)
+### 4. Pit-Wall Graphite Modern UI, 11 Languages & High-DPI (`v3.0.0`)
+- **Modern WebView2 Desktop Interface (`v3.0.0`)**: Rebuilt with the **Pit-Wall Graphite** design system ([DESIGN.md](DESIGN.md)) — unobstructed 16:9 real car livery & circuit previews, racing-red sector indicators, crisp Dark / Light themes, and unified **AC LAN Launcher** branding & multi-resolution icon.
 - **Live Language Switching (11 Languages)**: Supports **English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Italiano, Português (Brasil), and Русский**. Auto-detects your Windows UI language on first launch and switches every menu, dialog, guide, and table header **instantly without restarting** via **Settings → Language**. The standalone installer also supports all 11 languages.
 - **Per-Monitor V2 High-DPI Scaling**: Renders sharp typography and vector icons across **16:9 and 16:10** displays (`100%`–`200%+` scaling) and multi-monitor DPI transitions.
-- **Dark & Light Themes**, built-in one-click Windows Firewall rule setup (`UDP 9600`, `TCP 9600`, `HTTP 8081`, `UDP 45678`), and network/DPI diagnostics.
+- **Built-in Diagnostics & Firewall Helper**: One-click Windows Firewall rule setup (`UDP 9600`, `TCP 9600`, `HTTP 8081`, `UDP 45678`) and network/DPI diagnostics.
 
 ---
 
@@ -61,7 +62,7 @@
 
 ### Option A: Pre-Built Releases (Recommended)
 Download directly or view all assets on the **[Releases page](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)**:
-- **[`AC_LAN_Launcher_Setup_v2.4.0.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe)** *(Standalone Installer & 1-Click Upgrader)*:
+- **[`AC_LAN_Launcher_Setup_v3.0.0.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v3.0.0.exe)** *(Standalone Installer & 1-Click Upgrader)*:
   - Installs to `%LOCALAPPDATA%\ACLanLauncher`, creates Desktop and Windows Start Menu shortcuts, and registers a standard uninstaller in Windows Apps & Features.
   - Re-running a newer installer automatically closes any running instance, upgrades in place, and preserves your existing `config.ini`.
 - **[`ACLanLauncher.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe)** *(Portable Single-EXE)*: No installation or registry changes — run directly from any folder.
@@ -73,7 +74,7 @@ Regular users do not need this — use the `.exe` files above. The `.bat` script
 Windows 10 and 11 include the `.NET Framework 4.x` C# compiler (`csc.exe`) out of the box — no Visual Studio installation needed:
 1. Clone or download this repository.
 2. Open `AC_LAN_Launcher_Setup/` and run:
-   - **`生成独立安装包EXE.bat`** → builds `Installer_EXE\AC_LAN_Launcher_Setup_v2.4.0.exe`
+   - **`生成独立安装包EXE.bat`** → builds `Installer_EXE\AC_LAN_Launcher_Setup_v3.0.0.exe`
    - **`生成便携版EXE.bat`** → builds `ACLanLauncher_Portable\ACLanLauncher.exe`
    - **`安装_神力科莎启动器.bat`** → compiles and installs via a PowerShell setup wizard
 
@@ -101,12 +102,19 @@ Windows 10 and 11 include the `.NET Framework 4.x` C# compiler (`csc.exe`) out o
 ├── README.md                          # Main English documentation (this file)
 ├── README_ZH.md                       # Simplified Chinese documentation (简体中文说明)
 ├── LICENSE                            # MIT License
+├── DESIGN.md                          # Pit-Wall Graphite v3.0.0 design system specification
 ├── ANTIGRAVITY_HANDOFF.md             # Architecture, C# 5.0 rules & developer handoff notes
-├── TASK_DEVELOPMENT_LOG.txt           # Version changelog & troubleshooting history (v1.0 ~ v2.4.0)
+├── TASK_DEVELOPMENT_LOG.txt           # Version changelog & troubleshooting history
 └── AC_LAN_Launcher_Setup/
     ├── src/
-    │   ├── ACLanLauncher.cs           # Core launcher source (C# 5.0 / .NET Framework 4.x WinForms)
+    │   ├── ACLanLauncher.cs           # Entrypoint & WinForms fallback launcher (C# 5.0)
+    │   ├── LauncherCore.cs            # Shared backend: AC scanner, race.ini, LAN server & MOD engine
+    │   ├── WebViewHostForm.cs         # WebView2 desktop host & JS/C# bridge
     │   └── Localization.cs            # 11-language I18n engine & native font mapping
+    ├── ui/                            # React + Vite + Tailwind + shadcn/ui single-file webview UI
+    ├── scripts/
+    │   ├── fetch_webview2.ps1         # Fetches WebView2Loader & managed assemblies for build
+    │   └── generate_icon.ps1          # Generates synced multi-resolution app.ico
     ├── installer/
     │   ├── StandaloneSetup.cs         # Multilingual single-file installer & upgrader source
     │   ├── SetupWizard.ps1            # PowerShell GUI setup wizard

@@ -97,7 +97,7 @@ namespace ACLanStandaloneSetup
             A(zhCn, "mode_new", "● 全新安装：将安装到指定目录并创建快捷方式");
             A(zhCn, "lbl_dir", "安装目录：");
             A(zhCn, "browse", "浏览...");
-            A(zhCn, "chk_desk", "创建/更新桌面快捷方式 (神力科莎 LAN 启动器)");
+            A(zhCn, "chk_desk", "创建/更新桌面快捷方式 (AC LAN Launcher)");
             A(zhCn, "chk_sm", "创建/更新开始菜单快捷方式并注册系统卸载项");
             A(zhCn, "chk_fw", "添加 Windows 防火墙放行规则 (端口 9600/8081/45678，需管理员确认)");
             A(zhCn, "chk_launch_up", "升级完成后立即启动新版");
@@ -573,7 +573,44 @@ namespace ACLanStandaloneSetup
 
     public class SetupForm : Form
     {
-        private const string AppVersion = "2.4.0";
+        [DllImport("shell32.dll")]
+        private static extern void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+        private static void NotifyStartMenuChanged()
+        {
+            try { SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero); }
+            catch { }
+        }
+
+        private const string AppBrandName = "AC LAN Launcher";
+
+        private static void CleanupLegacyShortcuts(string programsDir, string desktopDir)
+        {
+            string[] legacy = new string[] { "神力科莎 LAN 启动器", "Assetto Corsa LAN Launcher" };
+            for (int i = 0; i < legacy.Length; i++)
+            {
+                try
+                {
+                    string dir = Path.Combine(programsDir, legacy[i]);
+                    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                }
+                catch { }
+                try
+                {
+                    string smLnk = Path.Combine(programsDir, legacy[i] + ".lnk");
+                    if (File.Exists(smLnk)) File.Delete(smLnk);
+                }
+                catch { }
+                try
+                {
+                    string deskLnk = Path.Combine(desktopDir, legacy[i] + ".lnk");
+                    if (File.Exists(deskLnk)) File.Delete(deskLnk);
+                }
+                catch { }
+            }
+        }
+
+        private const string AppVersion = "3.0.0";
         private const string RegUninstallPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ACLanLauncher";
 
         private readonly Color BgDark = Color.FromArgb(18, 20, 26);
@@ -825,7 +862,7 @@ namespace ACLanStandaloneSetup
             header.Controls.Add(bar);
 
             _lblTitle = new Label();
-            _lblTitle.Text = SetupI18n.T("app_name") + " v" + AppVersion;
+            _lblTitle.Text = AppBrandName + " v" + AppVersion;
             _lblTitle.Font = new Font(SetupI18n.IsChinese() ? "Microsoft YaHei UI" : "Segoe UI", 12.2f, FontStyle.Bold);
             _lblTitle.ForeColor = TextPrimary;
             _lblTitle.Location = new Point(22, 12);
@@ -988,8 +1025,8 @@ namespace ACLanStandaloneSetup
             _updatingLang = true;
             try
             {
-                Text = SetupI18n.F("win_title", SetupI18n.T("app_name"), AppVersion);
-                _lblTitle.Text = SetupI18n.T("app_name") + " v" + AppVersion;
+                Text = SetupI18n.F("win_title", AppBrandName, AppVersion);
+                _lblTitle.Text = AppBrandName + " v" + AppVersion;
                 _lblSub.Text = SetupI18n.T("sub");
                 _lblModeBanner.Text = _isUpgrade ? SetupI18n.F("mode_up", _oldVersion, AppVersion) : SetupI18n.T("mode_new");
                 _lblDir.Text = SetupI18n.T("lbl_dir");
@@ -1010,9 +1047,7 @@ namespace ACLanStandaloneSetup
 
         private static string GetShortcutBaseName(bool isUpgrade)
         {
-            string zhDesktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "神力科莎 LAN 启动器.lnk");
-            if (SetupI18n.IsChinese() || (isUpgrade && File.Exists(zhDesktop))) return "神力科莎 LAN 启动器";
-            return SetupI18n.T("lnk_name");
+            return AppBrandName;
         }
 
         private static void SeedInitialLanguageIfNoConfig(string langCode)
@@ -1071,28 +1106,30 @@ namespace ACLanStandaloneSetup
                 WriteUninstallerBat(uninstBat, targetDir);
 
                 string lnkBase = GetShortcutBaseName(_isUpgrade);
+                string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                string programsDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                CleanupLegacyShortcuts(programsDir, desktopDir);
+
                 if (_chkDesktop.Checked)
                 {
-                    string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), lnkBase + ".lnk");
-                    CreateShortcut(desktopLnk, exePath, targetDir, icoPath);
+                    string desktopLnk = Path.Combine(desktopDir, lnkBase + ".lnk");
+                    CreateShortcut(desktopLnk, exePath, targetDir, exePath + ",0");
                 }
 
                 if (_chkStartMenu.Checked)
                 {
-                    string smDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), lnkBase);
-                    if (!Directory.Exists(smDir)) Directory.CreateDirectory(smDir);
-                    CreateShortcut(Path.Combine(smDir, lnkBase + ".lnk"), exePath, targetDir, icoPath);
-                    CreateShortcut(Path.Combine(smDir, SetupI18n.T("lnk_uninst") + ".lnk"), uninstBat, targetDir, icoPath);
+                    CreateShortcut(Path.Combine(programsDir, lnkBase + ".lnk"), exePath, targetDir, exePath + ",0");
+                    NotifyStartMenuChanged();
 
                     using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegUninstallPath))
                     {
                         if (key != null)
                         {
-                            key.SetValue("DisplayName", SetupI18n.T("app_name"));
+                            key.SetValue("DisplayName", AppBrandName);
                             key.SetValue("DisplayVersion", AppVersion);
-                            key.SetValue("Publisher", "AC LAN Launcher");
+                            key.SetValue("Publisher", AppBrandName);
                             key.SetValue("InstallLocation", targetDir);
-                            key.SetValue("DisplayIcon", exePath);
+                            key.SetValue("DisplayIcon", exePath + ",0");
                             key.SetValue("UninstallString", "\"" + uninstBat + "\"");
                         }
                     }
@@ -1189,7 +1226,7 @@ namespace ACLanStandaloneSetup
             Type scType = sc.GetType();
             scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { targetPath });
             scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { workingDir });
-            if (File.Exists(iconPath))
+            if (!string.IsNullOrEmpty(iconPath))
             {
                 scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { iconPath });
             }
@@ -1203,8 +1240,12 @@ namespace ACLanStandaloneSetup
             sb.AppendLine("chcp 65001 >nul");
             sb.AppendLine("title Uninstall AC LAN Launcher");
             sb.AppendLine("taskkill /f /im ACLanLauncher.exe >nul 2>&1");
+            sb.AppendLine("del /f /q \"%USERPROFILE%\\Desktop\\AC LAN Launcher.lnk\" >nul 2>&1");
             sb.AppendLine("del /f /q \"%USERPROFILE%\\Desktop\\神力科莎 LAN 启动器.lnk\" >nul 2>&1");
             sb.AppendLine("del /f /q \"%USERPROFILE%\\Desktop\\Assetto Corsa LAN Launcher.lnk\" >nul 2>&1");
+            sb.AppendLine("del /f /q \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\AC LAN Launcher.lnk\" >nul 2>&1");
+            sb.AppendLine("del /f /q \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\神力科莎 LAN 启动器.lnk\" >nul 2>&1");
+            sb.AppendLine("del /f /q \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Assetto Corsa LAN Launcher.lnk\" >nul 2>&1");
             sb.AppendLine("rmdir /s /q \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\神力科莎 LAN 启动器\" >nul 2>&1");
             sb.AppendLine("rmdir /s /q \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Assetto Corsa LAN Launcher\" >nul 2>&1");
             sb.AppendLine("reg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ACLanLauncher\" /f >nul 2>&1");
@@ -1249,23 +1290,25 @@ namespace ACLanStandaloneSetup
                 helper.WriteUninstallerBat(uninstBat, targetDir);
 
                 string lnkBase = GetShortcutBaseName(helper._isUpgrade);
-                string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), lnkBase + ".lnk");
-                helper.CreateShortcut(desktopLnk, exePath, targetDir, icoPath);
+                string desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                string programsDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                CleanupLegacyShortcuts(programsDir, desktopDir);
 
-                string smDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), lnkBase);
-                if (!Directory.Exists(smDir)) Directory.CreateDirectory(smDir);
-                helper.CreateShortcut(Path.Combine(smDir, lnkBase + ".lnk"), exePath, targetDir, icoPath);
-                helper.CreateShortcut(Path.Combine(smDir, SetupI18n.T("lnk_uninst") + ".lnk"), uninstBat, targetDir, icoPath);
+                string desktopLnk = Path.Combine(desktopDir, lnkBase + ".lnk");
+                helper.CreateShortcut(desktopLnk, exePath, targetDir, exePath + ",0");
+
+                helper.CreateShortcut(Path.Combine(programsDir, lnkBase + ".lnk"), exePath, targetDir, exePath + ",0");
+                NotifyStartMenuChanged();
 
                 using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegUninstallPath))
                 {
                     if (key != null)
                     {
-                        key.SetValue("DisplayName", SetupI18n.T("app_name"));
+                        key.SetValue("DisplayName", AppBrandName);
                         key.SetValue("DisplayVersion", AppVersion);
-                        key.SetValue("Publisher", "AC LAN Launcher");
+                        key.SetValue("Publisher", AppBrandName);
                         key.SetValue("InstallLocation", targetDir);
-                        key.SetValue("DisplayIcon", exePath);
+                        key.SetValue("DisplayIcon", exePath + ",0");
                         key.SetValue("UninstallString", "\"" + uninstBat + "\"");
                     }
                 }

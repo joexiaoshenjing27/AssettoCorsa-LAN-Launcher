@@ -657,7 +657,7 @@ namespace ACLanLauncher
     public class MainForm : Form
     {
         private const int DiscoveryPort = 45678;
-        private const string AppVersion = "2.4.0";
+        private const string AppVersion = "3.0.0";
 
         // Dynamic Theme Colors (Dark / Light)
         private Color BgDark = Color.FromArgb(15, 17, 23);
@@ -6314,8 +6314,7 @@ namespace ACLanLauncher
             if (_dpiScaler != null) { _dpiScaler.Dispose(); _dpiScaler = null; }
         }
 
-        [STAThread]
-        public static void Main()
+        public static void RunClassicWinForms()
         {
             DpiHelper.EnableHighDpiSupport();
             Application.EnableVisualStyles();

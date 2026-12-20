@@ -1,0 +1,171 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-sans: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Graphite Light Ramp (unslop tokens) */
+    --sidebar: 240 4.8% 95.9%;
+    --background: 0 0% 98%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 9%;
+    --raised: 240 4.8% 95.9%;
+    --terminal: 240 4.8% 95.5%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 9%;
+    --foreground: 0 0% 9%;
+    --secondary-text: 0 0% 32.2%;
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 2.2% 44.1%;
+    --secondary: 240 4.8% 94.5%;
+    --secondary-foreground: 0 0% 9%;
+    --accent: 240 4.8% 93.5%;
+    --accent-foreground: 0 0% 9%;
+
+    /* Single racing accent (>5.5:1 with white text) */
+    --primary: 347.5 80.2% 43.5%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 347.5 80.2% 43.5%;
+
+    /* Toned semantic roles */
+    --positive: 142.1 76.2% 36.3%;
+    --caution: 32.1 94.6% 36.5%;
+    --destructive: 0 72.2% 50.6%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Quiet hairlines (primary ink at ~9%) */
+    --border: rgba(23, 23, 23, 0.09);
+    --input: rgba(23, 23, 23, 0.13);
+    --radius: 8px;
+  }
+
+  .dark {
+    /* Graphite Dark Ramp (unslop tokens) */
+    --sidebar: 240 3% 6%;
+    --background: 240 2.5% 8%;
+    --card: 240 3.8% 10.2%;
+    --card-foreground: 0 0% 93%;
+    --raised: 240 2.8% 14.1%;
+    --terminal: 240 3.7% 5.3%;
+    --popover: 240 3.8% 11.2%;
+    --popover-foreground: 0 0% 93%;
+    --foreground: 0 0% 93%;
+    --secondary-text: 240 2.7% 64%;
+    --muted: 240 2.8% 14.1%;
+    --muted-foreground: 240 3% 55%;
+    --secondary: 240 2.8% 14.1%;
+    --secondary-foreground: 0 0% 93%;
+    --accent: 240 3% 16.5%;
+    --accent-foreground: 0 0% 93%;
+
+    /* Single racing accent (>5.0:1 with white text) */
+    --primary: 347.7 77.9% 47.8%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 347.7 77.9% 47.8%;
+
+    /* Toned semantic roles */
+    --positive: 151.3 50% 53.1%;
+    --caution: 38.7 76.8% 56.7%;
+    --destructive: 358.1 75% 59.2%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Quiet hairlines (primary ink at 8%) */
+    --border: rgba(237, 237, 237, 0.08);
+    --input: rgba(237, 237, 237, 0.12);
+  }
+
+  /* Script-aware CJK font priority & line breaking */
+  :root:lang(zh-Hans),
+  :root:lang(zh-CN),
+  :root:lang(zh) {
+    --font-sans: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+    line-break: strict;
+  }
+
+  :root:lang(zh-Hant),
+  :root:lang(zh-TW) {
+    --font-sans: "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Segoe UI", system-ui, sans-serif;
+    line-break: strict;
+  }
+
+  :root:lang(ja) {
+    --font-sans: "Yu Gothic UI", "Meiryo UI", "Noto Sans JP", "Segoe UI", system-ui, sans-serif;
+    line-break: strict;
+  }
+
+  :root:lang(ko) {
+    --font-sans: "Malgun Gothic", "Noto Sans KR", "Segoe UI", system-ui, sans-serif;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-size: 14px;
+    line-height: 1.55;
+    letter-spacing: 0;
+    font-style: normal;
+    user-select: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    font-style: normal;
+  }
+
+  input,
+  textarea,
+  pre,
+  code {
+    user-select: text;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Single calm entrance animation for page switches */
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view-enter {
+  animation: view-enter 260ms var(--ease-out) both;
+}
+
+/* Quiet graphite scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(133, 133, 139, 0.28);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(133, 133, 139, 0.5);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}

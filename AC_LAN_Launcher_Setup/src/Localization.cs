@@ -205,7 +205,252 @@ namespace ACLanLauncher
             all["it"] = BuildIt();
             all["pt-BR"] = BuildPtBr();
             all["ru"] = BuildRu();
+            ApplyV3Keys(all);
             return all;
+        }
+
+        private static void ApplyV3Keys(Dictionary<string, Dictionary<string, string>> all)
+        {
+            string[][] rows = new string[][]
+            {
+                new string[] {
+                    "zh-CN", "多人联机",
+                    "AI 车流仅支持自由跑（练习）模式",
+                    "神力科莎联机不支持正赛/排位赛 AI 竞速；若想在排位赛和正赛中与 AI 对手比赛，请使用单机「比赛周末」模式。",
+                    "前往单机 AI 比赛周末",
+                    "拖放 .zip / .7z / .rar 自动安装",
+                    "搜索车辆", "搜索赛道", "暂无预览图", "清空日志", "复制诊断", "已复制",
+                    "全部", "{0} / {1}", "确定要删除选中的 {0} 个 MOD 吗？此操作不可撤销。",
+                    "加入房间", "创建房间", "关闭游戏", "原版启动器", "重新扫描",
+                    "外观与语言", "路径、车手信息与端口", "系统诊断信息",
+                    "加入服务器", "探测房间信息", "服务器控制台", "启动服务器", "停止服务器", "进入自建房间",
+                    "单人驾驶", "MOD 管理", "设置", "已就绪", "未找到",
+                    "{0} 辆车 · {1} 条赛道", "游戏运行中", "运行中",
+                    "支持 AI", "无 AI 路线", "{0} 辆 AI · {1}%",
+                    "默认涂装", "无匹配项", "搜索 MOD", "暂未安装用户 MOD", "自动检测"
+                },
+                new string[] {
+                    "zh-TW", "多人連線",
+                    "AI 車流僅支援自由跑（練習）模式",
+                    "神力科莎連線不支援正賽/排位賽 AI 競速；若想在排位賽與正賽中和 AI 對手比賽，請使用單機「比賽週末」模式。",
+                    "前往單機 AI 比賽週末",
+                    "拖放 .zip / .7z / .rar 自動安裝",
+                    "搜尋車輛", "搜尋賽道", "尚無預覽圖", "清空日誌", "複製診斷", "已複製",
+                    "全部", "{0} / {1}", "確定要刪除選取的 {0} 個 MOD 嗎？此操作無法復原。",
+                    "加入房間", "建立房間", "關閉遊戲", "原版啟動器", "重新掃描",
+                    "外觀與語言", "路徑、車手資訊與連接埠", "系統診斷資訊",
+                    "加入伺服器", "探測房間資訊", "伺服器主控台", "啟動伺服器", "停止伺服器", "進入自建房間",
+                    "單人駕駛", "MOD 管理", "設定", "已就緒", "未找到",
+                    "{0} 輛車 · {1} 條賽道", "遊戲執行中", "執行中",
+                    "支援 AI", "無 AI 路線", "{0} 輛 AI · {1}%",
+                    "預設塗裝", "無符合項目", "搜尋 MOD", "尚未安裝使用者 MOD", "自動偵測"
+                },
+                new string[] {
+                    "en", "Multiplayer",
+                    "AI Traffic runs in Practice / Freeroam only",
+                    "Assetto Corsa multiplayer does not support racing AI in Qualifying or Race sessions. Use Single-Player Race Weekend for AI opponents in Qualifying and Race.",
+                    "Switch to Single-Player AI Weekend",
+                    "Drop .zip / .7z / .rar to install",
+                    "Search vehicles", "Search circuits", "No preview", "Clear log", "Copy diagnostics", "Copied",
+                    "All", "{0} / {1}", "Delete {0} selected MOD(s)? This cannot be undone.",
+                    "Join Room", "Host Server", "Close Game", "Original", "Rescan",
+                    "Appearance & Language", "Paths, Driver Profile & Ports", "System Diagnostics",
+                    "Join Server", "Probe Room Info (HTTP)", "Server Console", "Start Server", "Stop Server", "Join Own Server",
+                    "Drive", "MOD Manager", "Settings", "Ready", "Missing",
+                    "{0} cars · {1} tracks", "Game active", "Live",
+                    "AI spline", "No AI spline", "{0} AI · {1}%",
+                    "Default", "No matching items", "Search MODs", "No user MODs installed", "Auto"
+                },
+                new string[] {
+                    "ja", "マルチプレイ",
+                    "AI交通はプラクティス（フリーラン）専用です",
+                    "Assetto Corsaのマルチプレイは予選・決勝のAIレースに非対応です。AIと予選・決勝で競うにはシングルプレイ「レース週末」をご利用ください。",
+                    "シングルAIレース週末へ",
+                    ".zip / .7z / .rar をドロップしてインストール",
+                    "車両を検索", "コースを検索", "プレビューなし", "ログ消去", "診断をコピー", "コピーしました",
+                    "すべて", "{0} / {1}", "選択した {0} 件のMODを削除しますか？元に戻せません。",
+                    "ルーム参加", "サーバー作成", "ゲーム終了", "公式ランチャー", "再スキャン",
+                    "外観と言語", "パス・ドライバー・ポート設定", "システム診断",
+                    "サーバーに参加", "ルーム情報を取得", "サーバー制御とログ", "サーバー起動", "サーバー停止", "自分のサーバーに参加",
+                    "ドライブ", "MOD管理", "設定", "準備完了", "未検出",
+                    "{0} 台 · {1} コース", "ゲーム起動中", "稼働中",
+                    "AI対応", "AI未対応", "AI {0}台 · {1}%",
+                    "標準", "一致する項目なし", "MODを検索", "インストール済みMODはありません", "自動検出"
+                },
+                new string[] {
+                    "ko", "멀티플레이",
+                    "AI 트래픽은 연습(자유 주행) 모드 전용입니다",
+                    "아세토 코르사 멀티플레이는 예선/결승 AI 레이스를 지원하지 않습니다. AI와 예선 및 레이스를 하려면 싱글플레이 '레이스 주말' 모드를 이용하세요.",
+                    "싱글 AI 레이스 주말로 이동",
+                    ".zip / .7z / .rar 파일을 놓아 설치",
+                    "차량 검색", "트랙 검색", "미리보기 없음", "로그 지우기", "진단 복사", "복사됨",
+                    "전체", "{0} / {1}", "선택한 {0}개 MOD를 삭제하시겠습니까? 되돌릴 수 없습니다.",
+                    "방 참가", "서버 호스트", "게임 종료", "원본 런처", "다시 스캔",
+                    "테마 및 언어", "경로, 드라이버 및 포트", "시스템 진단",
+                    "서버 참가", "방 정보 조회", "서버 제어 및 콘솔", "서버 시작", "서버 중지", "내 서버 참가",
+                    "주행", "MOD 관리", "설정", "준비됨", "없음",
+                    "차량 {0} · 트랙 {1}", "게임 실행 중", "실행 중",
+                    "AI 지원", "AI 없음", "AI {0}대 · {1}%",
+                    "기본", "일치하는 항목 없음", "MOD 검색", "설치된 MOD가 없습니다", "자동 감지"
+                },
+                new string[] {
+                    "es", "Multijugador",
+                    "El tráfico IA solo funciona en Práctica / Libre",
+                    "El multijugador de Assetto Corsa no admite IA de carrera en Clasificación ni Carrera. Para correr contra IA, usa el modo Fin de Semana en Un Jugador.",
+                    "Ir a Fin de Semana IA",
+                    "Suelta .zip / .7z / .rar para instalar",
+                    "Buscar coches", "Buscar circuitos", "Sin vista previa", "Limpiar log", "Copiar diagnóstico", "Copiado",
+                    "Todos", "{0} / {1}", "¿Eliminar {0} MOD(s) seleccionados? Esta acción no se puede deshacer.",
+                    "Unirse", "Crear Servidor", "Cerrar Juego", "Original", "Reescanear",
+                    "Apariencia e Idioma", "Rutas, Piloto y Puertos", "Diagnóstico del Sistema",
+                    "Unirse al Servidor", "Consultar Sala (HTTP)", "Consola del Servidor", "Iniciar Servidor", "Detener Servidor", "Unirse a mi Servidor",
+                    "Conducir", "Gestor MOD", "Ajustes", "Listo", "Falta",
+                    "{0} coches · {1} circuitos", "Juego activo", "En línea",
+                    "Ruta IA", "Sin ruta IA", "{0} IA · {1}%",
+                    "Predeterminado", "Sin coincidencias", "Buscar MODs", "No hay MODs instalados", "Auto"
+                },
+                new string[] {
+                    "fr", "Multijoueur",
+                    "Le trafic IA fonctionne uniquement en Essais libres",
+                    "Le multijoueur d'Assetto Corsa ne gère pas l'IA en Qualifications ni en Course. Pour courir contre l'IA, utilisez le mode Week-end Solo.",
+                    "Aller au Week-end IA Solo",
+                    "Déposez .zip / .7z / .rar pour installer",
+                    "Rechercher voitures", "Rechercher circuits", "Aucun aperçu", "Effacer", "Copier le diagnostic", "Copié",
+                    "Tous", "{0} / {1}", "Supprimer {0} MOD(s) sélectionné(s) ? Action irréversible.",
+                    "Rejoindre", "Héberger", "Fermer le jeu", "Original", "Rescanner",
+                    "Apparence et Langue", "Chemins, Pilote et Ports", "Diagnostic Système",
+                    "Rejoindre le Serveur", "Sonder le Salon (HTTP)", "Console Serveur", "Démarrer Serveur", "Arrêter Serveur", "Rejoindre mon Serveur",
+                    "Piloter", "Gestion MOD", "Paramètres", "Prêt", "Absent",
+                    "{0} voitures · {1} circuits", "Jeu actif", "Actif",
+                    "Ligne IA", "Sans IA", "{0} IA · {1}%",
+                    "Par défaut", "Aucun résultat", "Rechercher MODs", "Aucun MOD installé", "Auto"
+                },
+                new string[] {
+                    "de", "Mehrspieler",
+                    "KI-Verkehr läuft nur im Training / Freeroam",
+                    "Assetto Corsa Multiplayer unterstützt keine Renn-KI in Qualifying oder Rennen. Für KI-Gegner im Rennen nutze den Einzelspieler-Rennwochenende-Modus.",
+                    "Zum Einzelspieler-KI-Wochenende",
+                    ".zip / .7z / .rar zum Installieren ablegen",
+                    "Fahrzeuge suchen", "Strecken suchen", "Keine Vorschau", "Log leeren", "Diagnose kopieren", "Kopiert",
+                    "Alle", "{0} / {1}", "{0} ausgewählte MOD(s) löschen? Dies kann nicht rückgängig gemacht werden.",
+                    "Beitreten", "Server hosten", "Spiel schließen", "Original", "Neu scannen",
+                    "Design & Sprache", "Pfade, Fahrerprofil & Ports", "Systemdiagnose",
+                    "Server beitreten", "Raum prüfen (HTTP)", "Serverkonsole", "Server starten", "Server stoppen", "Eigenem Server beitreten",
+                    "Fahren", "MOD-Manager", "Einstellungen", "Bereit", "Fehlt",
+                    "{0} Autos · {1} Strecken", "Spiel aktiv", "Aktiv",
+                    "KI-Linie", "Keine KI", "{0} KI · {1}%",
+                    "Standard", "Keine Treffer", "MODs suchen", "Keine MODs installiert", "Auto"
+                },
+                new string[] {
+                    "it", "Multigiocatore",
+                    "Il traffico IA funziona solo in Prove / Freeroam",
+                    "Il multigiocatore di Assetto Corsa non supporta l'IA da gara in Qualifica o Gara. Per sfidare l'IA, usa il Weekend di Gara in Giocatore Singolo.",
+                    "Vai al Weekend IA Singolo",
+                    "Trascina .zip / .7z / .rar per installare",
+                    "Cerca auto", "Cerca circuiti", "Nessuna anteprima", "Pulisci log", "Copia diagnostica", "Copiato",
+                    "Tutti", "{0} / {1}", "Eliminare {0} MOD selezionate? Operazione irreversibile.",
+                    "Unisciti", "Crea Server", "Chiudi Gioco", "Originale", "Scansiona",
+                    "Aspetto e Lingua", "Percorsi, Pilota e Porte", "Diagnostica di Sistema",
+                    "Entra nel Server", "Verifica Stanza (HTTP)", "Console Server", "Avvia Server", "Ferma Server", "Entra nel tuo Server",
+                    "Guida", "Gestione MOD", "Impostazioni", "Pronto", "Mancante",
+                    "{0} auto · {1} circuiti", "Gioco attivo", "Attivo",
+                    "Linea IA", "Senza IA", "{0} IA · {1}%",
+                    "Predefinita", "Nessun risultato", "Cerca MOD", "Nessuna MOD installata", "Auto"
+                },
+                new string[] {
+                    "pt-BR", "Multijogador",
+                    "Tráfego IA funciona apenas em Treino / Livre",
+                    "O multijogador do Assetto Corsa não suporta IA de corrida em Classificação ou Corrida. Para correr contra IA, use o modo Fim de Semana Um Jogador.",
+                    "Ir para Fim de Semana IA",
+                    "Solte .zip / .7z / .rar para instalar",
+                    "Buscar carros", "Buscar pistas", "Sem prévia", "Limpar log", "Copiar diagnóstico", "Copiado",
+                    "Todos", "{0} / {1}", "Excluir {0} MOD(s) selecionado(s)? Ação irreversível.",
+                    "Entrar", "Criar Servidor", "Fechar Jogo", "Original", "Reescanear",
+                    "Aparência e Idioma", "Caminhos, Piloto e Portas", "Diagnóstico do Sistema",
+                    "Entrar no Servidor", "Consultar Sala (HTTP)", "Console do Servidor", "Iniciar Servidor", "Parar Servidor", "Entrar no Meu Servidor",
+                    "Pilotar", "Gerenciar MODs", "Configurações", "Pronto", "Ausente",
+                    "{0} carros · {1} pistas", "Jogo ativo", "Ativo",
+                    "Linha IA", "Sem IA", "{0} IA · {1}%",
+                    "Padrão", "Sem resultados", "Buscar MODs", "Nenhum MOD instalado", "Auto"
+                },
+                new string[] {
+                    "ru", "Сетевая игра",
+                    "ИИ-трафик работает только в режиме Практики",
+                    "Мультиплеер Assetto Corsa не поддерживает гоночный ИИ в квалификации и гонке. Для гонок с ИИ используйте одиночный режим «Гоночный уик-энд».",
+                    "Перейти к одиночному уик-энду с ИИ",
+                    "Перетащите .zip / .7z / .rar для установки",
+                    "Поиск авто", "Поиск трасс", "Нет превью", "Очистить", "Копировать диагностику", "Скопировано",
+                    "Все", "{0} / {1}", "Удалить выбранные ({0}) моды? Это действие необратимо.",
+                    "Войти", "Создать сервер", "Закрыть игру", "Оригинал", "Сканировать",
+                    "Внешний вид и язык", "Пути, профиль и порты", "Диагностика системы",
+                    "Подключиться", "Проверить комнату (HTTP)", "Консоль сервера", "Запустить сервер", "Остановить сервер", "Войти на свой сервер",
+                    "Заезд", "Менеджер MOD", "Настройки", "Готово", "Нет",
+                    "{0} авто · {1} трасс", "Игра активна", "В сети",
+                    "Путь ИИ", "Без ИИ", "{0} ИИ · {1}%",
+                    "По умолчанию", "Ничего не найдено", "Поиск MOD", "Нет установленных MOD", "Авто"
+                }
+            };
+
+            string[] keys = new string[] {
+                "nav.multiplayer",
+                "host.ai_freeroam_only_title",
+                "host.ai_freeroam_only_desc",
+                "host.btn_go_sp_weekend",
+                "ui.drop_overlay",
+                "ui.search_cars",
+                "ui.search_tracks",
+                "ui.no_preview",
+                "ui.clear_log",
+                "ui.copy_diag",
+                "ui.copied",
+                "filter.all",
+                "ui.mods_count",
+                "mods.delete_confirm_msg",
+                "mp.tab_join",
+                "mp.tab_host",
+                "top.btn_close_game",
+                "top.btn_original",
+                "top.btn_rescan",
+                "set.card_appearance",
+                "set.card_paths",
+                "set.card_diag",
+                "join.btn_join",
+                "join.btn_probe",
+                "host.card_console",
+                "host.btn_start",
+                "host.btn_stop",
+                "host.btn_join_own",
+                "ui.nav_drive",
+                "ui.nav_mods",
+                "ui.nav_settings",
+                "ui.status_ready",
+                "ui.status_missing",
+                "ui.library_summary",
+                "ui.game_running_tag",
+                "ui.server_live",
+                "ui.ai_spline_ok",
+                "ui.ai_spline_none",
+                "ui.ai_grid_summary",
+                "ui.default_skin",
+                "ui.no_matches",
+                "ui.search_mods",
+                "ui.no_mods",
+                "ui.btn_auto"
+            };
+
+            for (int r = 0; r < rows.Length; r++)
+            {
+                string code = rows[r][0];
+                Dictionary<string, string> tbl;
+                if (!all.TryGetValue(code, out tbl)) continue;
+                for (int k = 0; k < keys.Length && (k + 1) < rows[r].Length; k++)
+                {
+                    if (!tbl.ContainsKey(keys[k]))
+                    {
+                        tbl[keys[k]] = rows[r][k + 1];
+                    }
+                }
+            }
         }
 
         private static Dictionary<string, string> BuildZhCn()

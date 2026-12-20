@@ -1,10 +1,10 @@
-# 神力科莎 Steam & 本地联机启动器 (Assetto Corsa LAN Launcher)
+# AC LAN Launcher（神力科莎 Steam & 本地联机启动器）
 
 [English](README.md) | **简体中文**
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?logo=windows)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
-[![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20(Built--in)-512BD4)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
-[![Version](https://img.shields.io/badge/Release-v2.4.0-10B981)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)
+[![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20%2B%20WebView2-512BD4)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
+[![Version](https://img.shields.io/badge/Release-v3.0.0-D91B42)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)
 [![Languages](https://img.shields.io/badge/Languages-11%20Supported-0EA5E9)](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with](https://img.shields.io/badge/Built%20with-Google%20Antigravity%20%26%20Gemini-4285F4)](https://antigravity.google)
@@ -12,22 +12,22 @@
 ## ⬇️ 直接下载（Windows 10 / 11）
 
 <p align="center">
-  <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe"><img src="https://img.shields.io/badge/⬇_下载安装包-AC__LAN__Launcher__Setup__v2.4.0.exe-10B981?style=for-the-badge&logo=windows" alt="下载安装包"></a>
+  <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v3.0.0.exe"><img src="https://img.shields.io/badge/⬇_下载安装包-AC__LAN__Launcher__Setup__v3.0.0.exe-10B981?style=for-the-badge&logo=windows" alt="下载安装包"></a>
   <a href="https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe"><img src="https://img.shields.io/badge/⬇_下载免安装版-ACLanLauncher.exe-0078D6?style=for-the-badge&logo=windows" alt="下载免安装版 EXE"></a>
 </p>
 
 | 文件 | 说明 |
 |---|---|
-| **[AC_LAN_Launcher_Setup_v2.4.0.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe)** *(推荐)* | 安装包——双击安装，自动创建桌面和开始菜单快捷方式，支持一键升级 |
+| **[AC_LAN_Launcher_Setup_v3.0.0.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v3.0.0.exe)** *(推荐)* | 安装包——双击安装，自动创建桌面和开始菜单快捷方式，支持一键升级 |
 | **[ACLanLauncher.exe](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe)** | 免安装版——下载后双击即可运行 |
 
 > ✅ 无需安装 Python 或任何其他软件，下载后双击即可使用。  
 > ⚠️ 普通用户请不要使用仓库里的 `.bat` 文件或 “Source code (zip)”，它们仅供开发者从源码编译。
 
 > 面向 **Steam 正版《神力科莎》(Assetto Corsa, AppID `244210`)** 的轻量级、零依赖 Windows 桌面启动器与局域网联机工具。  
-> 基于 Windows 系统内置 `.NET Framework 4.x` 原生 C# WinForms 编译，**无需安装 Python、Node.js 或任何第三方运行库**，双击即可使用。
+> `v3.0.0` 采用全新 **WebView2 + React / Tailwind 现代桌面界面** 并完整打包进单文件 `.NET Framework 4.x` 可执行程序，**无需安装 Python、Node.js 或任何第三方运行库**，双击即可使用。
 >
-> *A lightweight, zero-dependency Windows desktop launcher, MOD manager, and LAN multiplayer hub for Steam **Assetto Corsa** — built with pure .NET Framework 4.x WinForms and compiled using Windows' built-in `csc.exe`.*
+> *A lightweight, zero-dependency Windows desktop launcher, MOD manager, and LAN multiplayer hub for Steam **Assetto Corsa** — featuring a modern WebView2 UI embedded inside a single native `.NET Framework 4.x` executable.*
 
 ---
 
@@ -54,10 +54,11 @@
   - 下载官方压缩包后无需手动解压找路径，支持**自动扫描“下载”夹 / 拖入压缩包一键部署**（自动隔离安装 `AssettoServer` 避免破坏游戏目录 DLL，自动安装 `CSP` 到游戏根目录）。
   - 提供 4 档玩家水平对应的 AI 车流速度与密度配置。
 
-### 4. 多语言国际化、现代界面与高分屏清晰适配 (`v2.4.0`)
+### 4. Pit-Wall Graphite 现代界面、11 国语言与高分屏适配 (`v3.0.0`)
+- **全新 WebView2 现代桌面界面 (`v3.0.0`)**：基于 **Pit-Wall Graphite** 设计系统（见 [DESIGN.md](DESIGN.md)）全面重构——16:9 车辆涂装与赛道实景预览、赛道红计时指示线、克制精致的深/浅双主题，以及全端统一的 **AC LAN Launcher** 命名与多分辨率图标。
 - **全球 11 种热门语言实时切换**：支持 **简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Italiano、Português (Brasil)、Русский**，首次启动自动匹配系统语言，可在 **【启动器设置 → 界面语言 / Language】** 中即时切换并永久保存；独立安装程序同样支持 11 种语言切换。
 - **Per-Monitor V2 原生高 DPI 支持**：完整适配 16:9 与 16:10 高分屏（100% / 125% / 150% / 175% / 200% 缩放）及多屏跨屏拖动，字体与矢量图标全程清晰不发糊。
-- **深色 / 浅色双主题实时切换**，内置 Windows 防火墙端口（`9600` / `8081` / `45678`）一键放行与网络/DPI 诊断面板。
+- **内置防火墙与诊断面板**：一键放行 Windows 防火墙端口（`9600` / `8081` / `45678`），支持网络/DPI 实时诊断。
 
 ---
 
@@ -65,7 +66,7 @@
 
 ### 方式一：直接下载预编译安装包（推荐）
 直接点击下方链接，或前往 **[Releases 页面](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest)** 下载最新版：
-- **[`AC_LAN_Launcher_Setup_v2.4.0.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v2.4.0.exe)**（单文件独立安装包）：
+- **[`AC_LAN_Launcher_Setup_v3.0.0.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/AC_LAN_Launcher_Setup_v3.0.0.exe)**（单文件独立安装包）：
   - 双击安装到本机（默认 `%LOCALAPPDATA%\ACLanLauncher`），自动创建**桌面快捷方式**、**Windows 开始菜单项**及系统卸载入口。
   - 后续升级直接双击新版安装包即可**自动关闭旧版并无缝覆盖升级**，完整保留所有个人配置。
 - **[`ACLanLauncher.exe`](https://github.com/joexiaoshenjing27/AssettoCorsa-LAN-Launcher/releases/latest/download/ACLanLauncher.exe)**（便携版）：免安装、不写注册表，解压即用。
@@ -77,7 +78,7 @@
 Windows 10 / 11 系统自带 `.NET Framework 4.x` 编译器（`csc.exe`），无需安装 Visual Studio：
 1. 克隆或下载本仓库压缩包并解压。
 2. 进入 `AC_LAN_Launcher_Setup/` 目录：
-   - 双击 **`生成独立安装包EXE.bat`** → 生成单文件安装包 `Installer_EXE\AC_LAN_Launcher_Setup_v2.4.0.exe`
+   - 双击 **`生成独立安装包EXE.bat`** → 生成单文件安装包 `Installer_EXE\AC_LAN_Launcher_Setup_v3.0.0.exe`
    - 双击 **`生成便携版EXE.bat`** → 生成绿色便携版 `ACLanLauncher_Portable\ACLanLauncher.exe`
    - 双击 **`安装_神力科莎启动器.bat`** → 使用 PowerShell 图形向导在本机编译并直接安装
 
@@ -105,12 +106,19 @@ Windows 10 / 11 系统自带 `.NET Framework 4.x` 编译器（`csc.exe`），无
 ├── README.md                          # 英文主说明文档
 ├── README_ZH.md                       # 简体中文说明文档（本文件）
 ├── LICENSE                            # MIT 开源协议
+├── DESIGN.md                          # Pit-Wall Graphite v3.0.0 设计系统规范
 ├── ANTIGRAVITY_HANDOFF.md             # 架构设计、C# 5.0 语法与编码开发规范
-├── TASK_DEVELOPMENT_LOG.txt           # 完整版本迭代与问题修复日志 (v1.0 ~ v2.4.0)
+├── TASK_DEVELOPMENT_LOG.txt           # 完整版本迭代与问题修复日志
 └── AC_LAN_Launcher_Setup/
     ├── src/
-    │   ├── ACLanLauncher.cs           # 启动器核心源码 (C# 5.0 / .NET Framework 4.x WinForms)
+    │   ├── ACLanLauncher.cs           # 入口与 WinForms 回退界面 (C# 5.0)
+    │   ├── LauncherCore.cs            # 共享核心逻辑：扫描、race.ini、联机开服与 MOD 引擎
+    │   ├── WebViewHostForm.cs         # WebView2 桌面宿主与前后端桥接
     │   └── Localization.cs            # 全球 11 种语言包与本地化字体管理 (I18n)
+    ├── ui/                            # React + Vite + Tailwind + shadcn/ui 单文件前端界面
+    ├── scripts/
+    │   ├── fetch_webview2.ps1         # 构建时获取 WebView2 运行库与托管程序集
+    │   └── generate_icon.ps1          # 生成与界面同步的多分辨率 app.ico
     ├── installer/
     │   ├── StandaloneSetup.cs         # 单文件自解压安装/无缝升级程序源码
     │   ├── SetupWizard.ps1            # PowerShell 图形化安装向导
